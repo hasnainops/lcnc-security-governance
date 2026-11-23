@@ -706,18 +706,6 @@ def get_training_status(
         "security_score"
     ]
 
-    if (
-        security_score >= 90
-        and completion_rate == 100
-    ):
-        achievement = "secure_builder"
-
-    elif completion_rate > 0:
-        achievement = "security_progress"
-
-    else:
-        achievement = "training_pending"
-
     active_required = [
         row
         for row in assignments
@@ -731,6 +719,21 @@ def get_training_status(
             }
         )
     ]
+
+    # Award recognition only for verified security state.
+    # No outstanding required training may remain.
+    if (
+        security_score == 100
+        and completion_rate == 100
+        and not active_required
+    ):
+        achievement = "secure_builder"
+
+    elif completed_ids:
+        achievement = "security_progress"
+
+    else:
+        achievement = "training_pending"
 
     return {
         "application_id": application_id,
