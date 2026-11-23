@@ -67,8 +67,121 @@
       if (version === generation) { render({ ml_classification_status: "unavailable" }); get("classificationStatus").textContent = error.message; }
     } finally { polling = false; }
   }
+  let achievementGeneration = 0;
+
+  function clearAchievements(message) {
+    achievementGeneration += 1;
+    get("achievementStatus").textContent = message;
+    for (const id of [
+      "achievementScore",
+      "achievementBadge",
+      "achievementAward",
+      "achievementTraining",
+      "achievementOutstanding"
+    ]) {
+      get(id).textContent = "—";
+    }
+    get("refreshAchievement").disabled = !credential;
+  }
+
+  async function refreshAchievements() {
+    const applicationId = get("ownerApplication").value;
+    const current = credential;
+    const version = generation;
+
+    clearAchievements("Loading verified security achievements.");
+    const ticket = achievementGeneration;
+
+    if (!applicationId || !current) {
+      clearAchievements("Select an application and load its private owner credential.");
+      return;
+    }
+
+    try {
+      validateCredential(current, applicationId);
+
+      const data = await request(
+        `/api/applications/${encodeURIComponent(applicationId)}/training/status/detail`,
+        {
+          headers: {
+            Authorization: `Bearer ${current.token}`
+          }
+        }
+      );
+
+      if (
+        ticket !== achievementGeneration ||
+        version !== generation ||
+        current !== credential
+      ) return;
+
+      if (
+        String(data.application_id).toLowerCase() !==
+        applicationId.toLowerCase()
+      ) {
+        throw new Error("Training status belongs to a different application.");
+      }
+
+      const score = data.security_score;
+      const completed = data.completed_recommended_count;
+      const recommended = data.recommended_training_count;
+      const outstanding = data.required_incomplete_count;
+      const percentage = data.completion_rate;
+
+      if (
+        !Number.isInteger(score) || score < 0 || score > 100 ||
+        !Number.isInteger(completed) || completed < 0 ||
+        !Number.isInteger(recommended) || recommended < completed ||
+        !Number.isInteger(outstanding) || outstanding < 0 ||
+        !Number.isInteger(percentage) || percentage < 0 || percentage > 100
+      ) {
+        throw new Error("Invalid security achievement response.");
+      }
+
+      const badges = {
+        gold: "Gold",
+        silver: "Silver",
+        bronze: "Bronze",
+        needs_attention: "Needs Attention"
+      };
+
+      const achievements = {
+        secure_builder: "Secure Builder",
+        security_progress: "Security Progress",
+        training_pending: "Training Pending"
+      };
+
+      if (
+        !Object.hasOwn(badges, data.badge) ||
+        !Object.hasOwn(achievements, data.achievement)
+      ) {
+        throw new Error("Unknown security achievement status.");
+      }
+
+      get("achievementScore").textContent = `${score}/100`;
+      get("achievementBadge").textContent = badges[data.badge];
+      get("achievementAward").textContent = achievements[data.achievement];
+      get("achievementTraining").textContent = recommended
+        ? `${completed} of ${recommended} (${percentage}%)`
+        : "No training currently recommended";
+      get("achievementOutstanding").textContent = String(outstanding);
+      get("achievementStatus").textContent =
+        "Security achievements verified using your owner credential.";
+
+    } catch (error) {
+      if (
+        ticket !== achievementGeneration ||
+        version !== generation ||
+        current !== credential
+      ) return;
+
+      clearAchievements(error.message || "Unable to load security achievements.");
+    }
+  }
+
   function selectionChanged() {
     generation += 1; credential = null; get("ownerCredential").value = "";
+    clearAchievements("Select an application and load its owner credential.");
     get("credentialStatus").textContent = "Load the private owner credential for the selected application.";
     get("ownerMessage").textContent = "";
     get("businessPurpose").value = ""; get("fieldDefinitions").value = ""; get("attested").checked = false;
@@ -87,10 +200,12 @@
       if (!get("ownerApplication").value) selectionChanged();
     } catch (error) { get("ownerMessage").textContent = error.message; }
   }
+  get("refreshAchievement").addEventListener("click", () => { void refreshAchievements(); });
   get("ownerApplication").addEventListener("change", selectionChanged);
   get("reloadApplications").addEventListener("click", loadApplications);
   get("ownerCredential").addEventListener("change", async () => {
     credential = null;
+    clearAchievements("Load a valid owner credential.");
     const version = generation, file = get("ownerCredential").files[0];
     try {
       if (!file || file.size > 4096) throw new Error("Select the small JSON credential file issued by your operator.");
@@ -98,6 +213,7 @@
       if (version !== generation) return;
       credential = validateCredential(parsed, get("ownerApplication").value);
       get("credentialStatus").textContent = "Credential loaded for this application. It will be verified when you save.";
+        void refreshAchievements();
     } catch (error) { get("credentialStatus").textContent = error instanceof SyntaxError ? "Invalid credential file." : error.message; }
   });
   get("fieldScope").addEventListener("change", () => {
