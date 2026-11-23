@@ -66,3 +66,26 @@ on outstanding integration and delivery evidence.
 
 This record does not authorize production deployment or
 merging the assurance branch into `main`.
+
+## PostgreSQL integration follow-up — 2026-11-23
+
+A separate execution resolved the database-test prerequisite
+reported in the original local validation.
+
+- Test suite: `tests/test_automatic_governance_handoff.py`
+- PostgreSQL: isolated temporary `postgres:16-alpine` container
+- Database name: dedicated `lcnc_lo1_test_*` test database
+- Passed: **24**
+- Failed: **0**
+- Skipped: **0**
+- Repository changes during execution: none
+- Production database targeted: no
+- Temporary container: configured for automatic cleanup
+
+**Result:** The previously skipped PostgreSQL-dependent
+governance handoff tests were executed successfully.
+
+**Acceptance boundary:** This establishes database-backed
+governance integration test success. It does not independently
+establish developer-facing training delivery, completion through
+the deployed UI, or live browser/API integration.
