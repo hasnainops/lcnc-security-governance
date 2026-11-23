@@ -192,19 +192,38 @@ def run_governance_workflow(application_id: UUID):
             status=governance["status"],
         ).inc()
 
-        approval_automation = route_governance_approval(
-            application_id
-        )
-
         try:
             training_automation = assign_required_training(
                 application_id
             )
-        except Exception as exc:
+        except Exception:
             training_automation = {
                 "status": "assignment_error",
-                "error": str(exc),
             }
+
+        if (
+            not isinstance(training_automation, dict)
+            or training_automation.get("status") != "evaluated"
+        ):
+            # Never route approval when required training could
+            # not be established.
+            with get_connection() as connection:
+                connection.execute(
+                    "UPDATE applications "
+                    "SET governance_status = 'stale', "
+                    "updated_at = NOW() "
+                    "WHERE id = %s",
+                    (application_id,),
+                )
+
+            approval_automation = {
+                "status": "pending",
+                "reason": "training_assignment_failed",
+            }
+        else:
+            approval_automation = route_governance_approval(
+                application_id
+            )
 
         return {
             "application_id": application_id,

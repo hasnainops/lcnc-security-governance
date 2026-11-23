@@ -537,6 +537,8 @@ from .training import (
     assign_required_training,
     complete_training,
     get_training_assignments,
+    get_public_training_status,
+    verify_training_owner,
     get_training_status,
 )
 
@@ -547,10 +549,12 @@ from .training import (
 def complete_application_training(
     application_id: UUID,
     payload: TrainingCompletionRequest,
+    authorization: str | None = Header(default=None),
 ):
     return complete_training(
         application_id,
         payload,
+        authorization=authorization,
     )
 
 
@@ -559,10 +563,31 @@ def complete_application_training(
 )
 def get_application_training_assignments(
     application_id: UUID,
+    authorization: str | None = Header(default=None),
 ):
-    return get_training_assignments(
+    # Authenticate before retrieving or refreshing assignments.
+    owner_email = verify_training_owner(
+        application_id,
+        authorization,
+    )
+
+    result = get_training_assignments(
         application_id
     )
+
+    # Do not disclose assignments belonging to other subjects,
+    # including historical owners of the same application.
+    visible = [
+        assignment
+        for assignment in result["assignments"]
+        if assignment.get("subject_id") == owner_email
+    ]
+
+    return {
+        **result,
+        "count": len(visible),
+        "assignments": visible,
+    }
 
 
 @app.post(
@@ -570,7 +595,33 @@ def get_application_training_assignments(
 )
 def run_application_training_automation(
     application_id: UUID,
+    authorization: str | None = Header(default=None),
 ):
+    # Manual assignment automation is a privileged operation.
+    # Internal governance workflows call the training service
+    # directly and are unaffected by this API authorization.
+    try:
+        principal = verified_access_principal(
+            authorization
+        )
+    except ReviewerAccessError as exc:
+        raise HTTPException(
+            status_code=exc.status,
+            detail=str(exc),
+        ) from None
+
+    if (
+        not isinstance(principal, dict)
+        or principal.get("role") != "security_admin"
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail=(
+                "Security administrator role required "
+                "for manual training automation."
+            ),
+        )
+
     return assign_required_training(
         application_id
     )
@@ -584,9 +635,28 @@ def get_application_training_status(
     application_id: UUID,
     subject_id: str,
 ):
+    # Keep the existing Appsmith request contract.
+    # subject_id is deliberately not trusted or queried.
+    return get_public_training_status(
+        application_id
+    )
+
+
+@app.get(
+    "/applications/{application_id}/training/status/detail"
+)
+def get_application_training_status_detail(
+    application_id: UUID,
+    authorization: str | None = Header(default=None),
+):
+    owner_email = verify_training_owner(
+        application_id,
+        authorization,
+    )
+
     return get_training_status(
         application_id,
-        subject_id,
+        owner_email,
     )
 
 

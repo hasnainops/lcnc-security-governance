@@ -109,11 +109,18 @@ def test_complete_training_rejects_unknown_module():
 def test_complete_training_returns_404_for_missing_application(
     monkeypatch,
 ):
-    connection = ScriptedConnection(
-        [
-            FakeResult(one=None),
-        ]
-    )
+    owner = {
+        "id": uuid4(),
+        "application_id": APPLICATION_ID,
+        "subject_id": "verified-owner-identity",
+        "owner_email": SUBJECT_ID,
+    }
+
+    connection = ScriptedConnection([
+        FakeResult(),
+        FakeResult(one=owner),
+        FakeResult(one=None),
+    ])
 
     monkeypatch.setattr(
         training,
@@ -130,10 +137,12 @@ def test_complete_training_returns_404_for_missing_application(
         training.complete_training(
             APPLICATION_ID,
             payload,
+            authorization="Bearer lo1_" + "A" * 43,
         )
 
     assert exc.value.status_code == 404
     assert exc.value.detail == "Application not found"
+    assert connection.committed is False
 
 
 def test_complete_training_persists_completion_and_assignment(
@@ -142,6 +151,13 @@ def test_complete_training_persists_completion_and_assignment(
     completion_id = uuid4()
     assignment_id = uuid4()
     completed_at = datetime.now(timezone.utc)
+
+    owner = {
+        "id": uuid4(),
+        "application_id": APPLICATION_ID,
+        "subject_id": "verified-owner-identity",
+        "owner_email": SUBJECT_ID,
+    }
 
     completion = {
         "id": completion_id,
@@ -158,18 +174,18 @@ def test_complete_training_persists_completion_and_assignment(
         "required": True,
     }
 
-    connection = ScriptedConnection(
-        [
-            FakeResult(
-                one={
-                    "id": APPLICATION_ID,
-                }
-            ),
-            FakeResult(one=completion),
-            FakeResult(one=assignment),
-            FakeResult(),
-        ]
-    )
+    connection = ScriptedConnection([
+        FakeResult(),
+        FakeResult(one=owner),
+        FakeResult(one={
+            "id": APPLICATION_ID,
+            "owner_email": SUBJECT_ID,
+        }),
+        FakeResult(one={"id": assignment_id}),
+        FakeResult(one=completion),
+        FakeResult(one=assignment),
+        FakeResult(),
+    ])
 
     monkeypatch.setattr(
         training,
@@ -185,9 +201,7 @@ def test_complete_training_persists_completion_and_assignment(
     monkeypatch.setattr(
         training,
         "get_training_status",
-        lambda application_id, subject_id: (
-            expected_status
-        ),
+        lambda application_id, subject_id: expected_status,
     )
 
     payload = training.TrainingCompletionRequest(
@@ -198,25 +212,31 @@ def test_complete_training_persists_completion_and_assignment(
     result = training.complete_training(
         APPLICATION_ID,
         payload,
+        authorization="Bearer lo1_" + "A" * 43,
     )
 
     assert result["completion"] == completion
     assert result["assignment"] == assignment
-    assert (
-        result["training_status"]
-        == expected_status
-    )
-
+    assert result["training_status"] == expected_status
     assert connection.committed is True
 
     sql = "\n".join(
-        call["sql"]
-        for call in connection.calls
+        call["sql"] for call in connection.calls
     )
 
+    assert "application_owner_credentials" in sql
     assert "training_completions" in sql
     assert "status = 'completed'" in sql
     assert "training_events" in sql
+
+    event = next(
+        call for call in connection.calls
+        if "INSERT INTO training_events" in call["sql"]
+    )
+
+    assert event["values"][1] == assignment_id
+    assert event["values"][2] == "training_completed"
+    assert event["values"][3] == owner["subject_id"]
 
 
 def test_refresh_overdue_assignments_records_event(
