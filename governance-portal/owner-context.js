@@ -82,6 +82,8 @@
       get(id).textContent = "—";
     }
     get("refreshAchievement").disabled = !credential;
+    get("trainingModules").replaceChildren();
+    get("trainingStatus").textContent = message;
   }
 
   async function refreshAchievements() {
@@ -167,6 +169,43 @@
       get("achievementOutstanding").textContent = String(outstanding);
       get("achievementStatus").textContent =
         "Security achievements verified using your owner credential.";
+      // Load training guidance only after owner authentication.
+      try {
+        const catalog = await request(
+          `/api/applications/${encodeURIComponent(applicationId)}/training/catalog`,
+          {
+            headers: {
+              Authorization: `Bearer ${current.token}`
+            }
+          }
+        );
+
+        if (
+          ticket !== achievementGeneration ||
+          version !== generation ||
+          current !== credential
+        ) return;
+
+        renderTrainingModules(
+          data,
+          catalog,
+          current,
+          version,
+          ticket
+        );
+
+      } catch (trainingError) {
+        if (
+          ticket !== achievementGeneration ||
+          version !== generation ||
+          current !== credential
+        ) return;
+
+        get("trainingStatus").textContent =
+          trainingError.message ||
+          "Unable to load assigned training.";
+      }
+
 
     } catch (error) {
       if (
@@ -177,6 +216,181 @@
 
       clearAchievements(error.message || "Unable to load security achievements.");
     }
+  }
+
+
+  function renderTrainingModules(status, catalog, current, version, ticket) {
+    const applicationId = get("ownerApplication").value;
+    const container = get("trainingModules");
+
+    if (
+      !Array.isArray(status.assignments) ||
+      !Array.isArray(catalog.modules) ||
+      typeof status.subject_id !== "string" ||
+      String(catalog.application_id).toLowerCase() !==
+        applicationId.toLowerCase()
+    ) {
+      throw new Error("Invalid authenticated training response.");
+    }
+
+    const modules = new Map();
+
+    for (const item of catalog.modules) {
+      if (
+        !item ||
+        typeof item.module_id !== "string" ||
+        typeof item.title !== "string" ||
+        !Array.isArray(item.guidance) ||
+        !item.guidance.every(
+          instruction => typeof instruction === "string"
+        ) ||
+        modules.has(item.module_id)
+      ) {
+        throw new Error("Invalid training catalog.");
+      }
+
+      modules.set(item.module_id, item);
+    }
+
+    const seen = new Set();
+    let visible = 0;
+
+    for (const assignment of status.assignments) {
+      if (
+        !assignment ||
+        typeof assignment.module_id !== "string" ||
+        assignment.subject_id !== status.subject_id
+      ) {
+        throw new Error("Invalid owner training assignment.");
+      }
+
+      if (seen.has(assignment.module_id)) continue;
+      seen.add(assignment.module_id);
+
+      const module = modules.get(assignment.module_id);
+
+      if (!module) {
+        throw new Error("Assigned training guidance is unavailable.");
+      }
+
+      const article = doc.createElement("article");
+      const heading = doc.createElement("h4");
+      const summary = doc.createElement("p");
+      const instructions = doc.createElement("ul");
+
+      heading.textContent = module.title;
+
+      const due = Date.parse(assignment.due_at);
+      const deadline = Number.isFinite(due)
+        ? new Date(due).toLocaleString()
+        : "Not specified";
+
+      summary.textContent =
+        `Status: ${assignment.status}; Due: ${deadline}; ` +
+        `Required: ${assignment.required ? "Yes" : "No"}`;
+
+      article.append(heading, summary);
+
+      for (const instruction of module.guidance) {
+        const item = doc.createElement("li");
+        item.textContent = instruction;
+        instructions.appendChild(item);
+      }
+
+      article.appendChild(instructions);
+
+      const eligible =
+        assignment.required === true &&
+        (
+          assignment.status === "assigned" ||
+          assignment.status === "overdue"
+        );
+
+      if (eligible) {
+        const label = doc.createElement("label");
+        const checkbox = doc.createElement("input");
+        const submit = doc.createElement("button");
+
+        checkbox.type = "checkbox";
+
+        label.append(
+          checkbox,
+          doc.createTextNode(
+            " I confirm that I reviewed this module and " +
+            "understand the required security practices."
+          )
+        );
+
+        submit.type = "button";
+        submit.textContent = "Record training completion";
+        submit.disabled = true;
+
+        checkbox.addEventListener("change", () => {
+          submit.disabled = !checkbox.checked;
+        });
+
+        submit.addEventListener("click", async () => {
+          if (!checkbox.checked) return;
+
+          if (
+            ticket !== achievementGeneration ||
+            version !== generation ||
+            current !== credential ||
+            applicationId !== get("ownerApplication").value
+          ) return;
+
+          submit.disabled = true;
+
+          try {
+            validateCredential(current, applicationId);
+
+            await request(
+              `/api/applications/${encodeURIComponent(applicationId)}/training/complete`,
+              {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  Authorization: `Bearer ${current.token}`
+                },
+                body: JSON.stringify({
+                  subject_id: status.subject_id,
+                  module_id: assignment.module_id
+                })
+              }
+            );
+
+            if (
+              ticket !== achievementGeneration ||
+              version !== generation ||
+              current !== credential
+            ) return;
+
+            await refreshAchievements();
+
+          } catch (error) {
+            if (
+              ticket !== achievementGeneration ||
+              version !== generation ||
+              current !== credential
+            ) return;
+
+            get("trainingStatus").textContent =
+              error.message || "Training completion failed.";
+
+            submit.disabled = !checkbox.checked;
+          }
+        });
+
+        article.append(label, submit);
+      }
+
+      container.appendChild(article);
+      visible += 1;
+    }
+
+    get("trainingStatus").textContent = visible
+      ? `${visible} training module(s) loaded for this owner.`
+      : "No training assignments for this application owner.";
   }
 
   function selectionChanged() {

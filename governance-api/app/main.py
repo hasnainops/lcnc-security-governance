@@ -517,6 +517,7 @@ def assess_application_compliance_if_needed(
 
 
 from .citizen_guidance import (
+    TRAINING_CATALOG,
     build_guidance,
 )
 
@@ -640,6 +641,32 @@ def get_application_training_status(
     return get_public_training_status(
         application_id
     )
+
+
+@app.get(
+    "/applications/{application_id}/training/catalog"
+)
+def get_application_training_catalog(
+    application_id: UUID,
+    authorization: str | None = Header(default=None),
+):
+    # Authenticate before returning developer training content.
+    verify_training_owner(
+        application_id,
+        authorization,
+    )
+
+    return {
+        "application_id": application_id,
+        "modules": [
+            {
+                "module_id": module["module_id"],
+                "title": module["title"],
+                "guidance": module["guidance"],
+            }
+            for module in TRAINING_CATALOG.values()
+        ],
+    }
 
 
 @app.get(
