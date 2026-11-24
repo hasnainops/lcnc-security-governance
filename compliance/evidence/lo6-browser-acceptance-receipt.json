@@ -1,0 +1,211 @@
+{
+  "recorded_at": "2026-11-24T04:40:01.739345+00:00",
+  "source_commit": "44a1da5",
+  "evidence_checkpoint": "b7b4ac7",
+  "application_id": "a6c13c78-cae4-4a38-9560-19105763c290",
+  "scope": "Isolated developer-facing browser acceptance",
+  "baseline": {
+    "application_id": "a6c13c78-cae4-4a38-9560-19105763c290",
+    "security_score": 50,
+    "badge": "needs_attention",
+    "achievement": "training_pending",
+    "completion_rate": 0,
+    "required_incomplete_count": 6,
+    "approval_ready": false
+  },
+  "final_status": {
+    "security_score": 50,
+    "badge": "needs_attention",
+    "achievement": "security_progress",
+    "completion_rate": 100,
+    "required_incomplete_count": 0,
+    "approval_ready": true
+  },
+  "database_evidence": {
+    "database": "lcnc_lo1_test_lo6_f91f4c4afb33",
+    "application_id": "a6c13c78-cae4-4a38-9560-19105763c290",
+    "credential_id": "4b836912-301c-44a0-ac4a-b58136503363",
+    "completions": [
+      {
+        "id": "0a7630f3-9f18-4e92-8a72-0cdc0dbdf5b8",
+        "application_id": "a6c13c78-cae4-4a38-9560-19105763c290",
+        "subject_id": "lo6-browser-owner@example.test",
+        "module_id": "data-classification",
+        "completed_at": "2026-11-24 04:27:09.445893+00:00"
+      },
+      {
+        "id": "621c3b35-83dc-403c-b985-c265bbdb5eef",
+        "application_id": "a6c13c78-cae4-4a38-9560-19105763c290",
+        "subject_id": "lo6-browser-owner@example.test",
+        "module_id": "dlp-egress-protection",
+        "completed_at": "2026-11-24 04:29:31.805090+00:00"
+      },
+      {
+        "id": "7b2e4548-a06a-4a28-aaff-6c124f88e587",
+        "application_id": "a6c13c78-cae4-4a38-9560-19105763c290",
+        "subject_id": "lo6-browser-owner@example.test",
+        "module_id": "governance-workflow",
+        "completed_at": "2026-11-24 04:29:38.568518+00:00"
+      },
+      {
+        "id": "cd8f90f5-7e8d-430d-84b9-fa9271920f8c",
+        "application_id": "a6c13c78-cae4-4a38-9560-19105763c290",
+        "subject_id": "lo6-browser-owner@example.test",
+        "module_id": "integration-security",
+        "completed_at": "2026-11-24 04:29:25.111314+00:00"
+      },
+      {
+        "id": "cf4428e5-d5c5-4f23-b8f2-fc7517d4a5b8",
+        "application_id": "a6c13c78-cae4-4a38-9560-19105763c290",
+        "subject_id": "lo6-browser-owner@example.test",
+        "module_id": "least-privilege-access",
+        "completed_at": "2026-11-24 04:29:35.795812+00:00"
+      },
+      {
+        "id": "645c31a2-4f64-41ad-aaad-00d7c8180038",
+        "application_id": "a6c13c78-cae4-4a38-9560-19105763c290",
+        "subject_id": "lo6-browser-owner@example.test",
+        "module_id": "secure-lcnc-development",
+        "completed_at": "2026-11-24 04:29:28.550760+00:00"
+      }
+    ],
+    "assignments": [
+      {
+        "id": "9028f425-9ee4-4f17-a80e-4e0335648d12",
+        "module_id": "data-classification",
+        "subject_id": "lo6-browser-owner@example.test",
+        "required": true,
+        "status": "completed",
+        "completed_at": "2026-11-24 04:27:09.437637+00:00"
+      },
+      {
+        "id": "80ca834d-fdca-4ff1-8bb9-45500f188f49",
+        "module_id": "dlp-egress-protection",
+        "subject_id": "lo6-browser-owner@example.test",
+        "required": true,
+        "status": "completed",
+        "completed_at": "2026-11-24 04:29:31.799696+00:00"
+      },
+      {
+        "id": "3e5ac7fc-3da2-471a-aeec-91f66b316264",
+        "module_id": "governance-workflow",
+        "subject_id": "lo6-browser-owner@example.test",
+        "required": true,
+        "status": "completed",
+        "completed_at": "2026-11-24 04:29:38.561583+00:00"
+      },
+      {
+        "id": "d9eabb8d-6abf-41c0-8583-cf087b33b4ed",
+        "module_id": "integration-security",
+        "subject_id": "lo6-browser-owner@example.test",
+        "required": true,
+        "status": "completed",
+        "completed_at": "2026-11-24 04:29:25.102912+00:00"
+      },
+      {
+        "id": "c0e74dfb-5e41-4785-8cba-ddc416e2fdc1",
+        "module_id": "least-privilege-access",
+        "subject_id": "lo6-browser-owner@example.test",
+        "required": true,
+        "status": "completed",
+        "completed_at": "2026-11-24 04:29:35.786687+00:00"
+      },
+      {
+        "id": "c5b153b8-5b5f-4f5c-9556-d374d50a7bf0",
+        "module_id": "secure-lcnc-development",
+        "subject_id": "lo6-browser-owner@example.test",
+        "required": true,
+        "status": "completed",
+        "completed_at": "2026-11-24 04:29:28.547082+00:00"
+      }
+    ],
+    "audit_events": [
+      {
+        "id": "0bf6696c-2a53-456b-a214-1a8cdb013b51",
+        "training_assignment_id": "9028f425-9ee4-4f17-a80e-4e0335648d12",
+        "actor": "lo6-browser-verified-owner",
+        "event_type": "training_completed",
+        "details": {
+          "module_id": "data-classification",
+          "subject_id": "lo6-browser-owner@example.test",
+          "credential_id": "4b836912-301c-44a0-ac4a-b58136503363",
+          "completion_kind": "self_attested"
+        },
+        "created_at": "2026-11-24 04:27:09.445893+00:00",
+        "module_id": "data-classification"
+      },
+      {
+        "id": "85fce7df-f767-48df-9d4f-503950f2729b",
+        "training_assignment_id": "80ca834d-fdca-4ff1-8bb9-45500f188f49",
+        "actor": "lo6-browser-verified-owner",
+        "event_type": "training_completed",
+        "details": {
+          "module_id": "dlp-egress-protection",
+          "subject_id": "lo6-browser-owner@example.test",
+          "credential_id": "4b836912-301c-44a0-ac4a-b58136503363",
+          "completion_kind": "self_attested"
+        },
+        "created_at": "2026-11-24 04:29:31.805090+00:00",
+        "module_id": "dlp-egress-protection"
+      },
+      {
+        "id": "99408374-c4ea-4a66-a7dc-a40d25b71438",
+        "training_assignment_id": "3e5ac7fc-3da2-471a-aeec-91f66b316264",
+        "actor": "lo6-browser-verified-owner",
+        "event_type": "training_completed",
+        "details": {
+          "module_id": "governance-workflow",
+          "subject_id": "lo6-browser-owner@example.test",
+          "credential_id": "4b836912-301c-44a0-ac4a-b58136503363",
+          "completion_kind": "self_attested"
+        },
+        "created_at": "2026-11-24 04:29:38.568518+00:00",
+        "module_id": "governance-workflow"
+      },
+      {
+        "id": "4cfb7ba5-eb68-43e9-bb06-ef454ab5da53",
+        "training_assignment_id": "d9eabb8d-6abf-41c0-8583-cf087b33b4ed",
+        "actor": "lo6-browser-verified-owner",
+        "event_type": "training_completed",
+        "details": {
+          "module_id": "integration-security",
+          "subject_id": "lo6-browser-owner@example.test",
+          "credential_id": "4b836912-301c-44a0-ac4a-b58136503363",
+          "completion_kind": "self_attested"
+        },
+        "created_at": "2026-11-24 04:29:25.111314+00:00",
+        "module_id": "integration-security"
+      },
+      {
+        "id": "3cb2294c-3726-4416-a912-85c0a30afc90",
+        "training_assignment_id": "c0e74dfb-5e41-4785-8cba-ddc416e2fdc1",
+        "actor": "lo6-browser-verified-owner",
+        "event_type": "training_completed",
+        "details": {
+          "module_id": "least-privilege-access",
+          "subject_id": "lo6-browser-owner@example.test",
+          "credential_id": "4b836912-301c-44a0-ac4a-b58136503363",
+          "completion_kind": "self_attested"
+        },
+        "created_at": "2026-11-24 04:29:35.795812+00:00",
+        "module_id": "least-privilege-access"
+      },
+      {
+        "id": "2d325fda-c959-4414-95bf-b547e375c9ea",
+        "training_assignment_id": "c5b153b8-5b5f-4f5c-9556-d374d50a7bf0",
+        "actor": "lo6-browser-verified-owner",
+        "event_type": "training_completed",
+        "details": {
+          "module_id": "secure-lcnc-development",
+          "subject_id": "lo6-browser-owner@example.test",
+          "credential_id": "4b836912-301c-44a0-ac4a-b58136503363",
+          "completion_kind": "self_attested"
+        },
+        "created_at": "2026-11-24 04:29:28.550760+00:00",
+        "module_id": "secure-lcnc-development"
+      }
+    ],
+    "result": "PASS"
+  },
+  "result": "PASS"
+}
