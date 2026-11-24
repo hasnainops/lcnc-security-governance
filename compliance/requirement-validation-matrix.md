@@ -461,3 +461,28 @@ Acceptance references:
 - https://github.com/hasnainops/lcnc-security-governance/actions/runs/45024747226
 - https://github.com/hasnainops/lcnc-security-governance/actions/runs/45025213924
 - https://github.com/hasnainops/lcnc-security-governance/actions/runs/45025760057
+
+## CR-002 — Final LO6 Scoped Acceptance
+
+LO6.1, LO6.2 and LO6.3 have passed scoped MVP acceptance.
+
+The final acceptance combines authenticated PostgreSQL,
+developer-facing browser and operational verification.
+
+- Dedicated PostgreSQL handoff suite: 24 passed.
+- Focused LO6.2 enforcement tests: 109 passed.
+- Browser training completions: 6 of 6.
+- Credential-linked completion audit events: 6 of 6.
+- Operational HTTP and contract checks: 80 of 80.
+- Operational service health at final verification: 20 of 20.
+
+Primary record:
+
+[LO6 acceptance](evidence/CR-002-LO6-training-enablement-acceptance.md)
+
+Existing COMPLETE statuses remain bounded by the applicable
+acceptance evidence. Advisory practices, platform coverage,
+self-attestation and the separate positive award test boundary
+remain documented.
+
+Enterprise LMS remains outside the MVP scope.

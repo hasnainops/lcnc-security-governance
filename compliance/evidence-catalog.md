@@ -159,3 +159,31 @@ The scheduled trigger is Tuesday at 05:23 UTC.
 The first actual scheduled execution remains pending verification.
 Fully automated patch deployment and mandatory branch protection
 are not claimed.
+
+## LO6 — Training and Secure Development Enablement Acceptance
+
+**Acceptance:** PASS within the documented MVP scope for
+LO6.1, LO6.2 and LO6.3.
+
+Primary evidence:
+
+[LO6 acceptance](evidence/CR-002-LO6-training-enablement-acceptance.md)
+
+Supporting evidence:
+
+| Evidence | Artifact |
+|---|---|
+| Training lifecycle and PostgreSQL integration | `compliance/evidence/lo6-1-security-training-verification.md` |
+| Secure-development guidance | `compliance/guidance/lo6-2-citizen-developer-secure-practices.md` |
+| Control traceability | `compliance/evidence/lo6-2-guidance-enforcement-crosswalk.md` |
+| Enforcement regressions | `compliance/evidence/lo6-2-enforcement-test-results.md` |
+| Authenticated PostgreSQL acceptance | `compliance/evidence/lo6-authenticated-postgres-acceptance.md` |
+| Developer-facing browser acceptance | `compliance/evidence/lo6-browser-acceptance.md` |
+| Browser database receipt | `compliance/evidence/lo6-browser-acceptance-receipt.json` |
+| Operational acceptance receipt | `compliance/evidence/lo6-operational-acceptance-receipt.json` |
+
+Operational acceptance: 80 of 80 checks passed across four
+verification targets, with three accepted images deployed
+and 17 unrelated containers preserved.
+
+All earlier evidence and scope limitations remain applicable.

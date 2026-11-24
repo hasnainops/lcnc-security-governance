@@ -1,0 +1,621 @@
+{
+  "recorded_at": "2026-11-24T05:32:45.768633+00:00",
+  "source_commit": "44a1da5",
+  "evidence_checkpoint": "f16c065",
+  "deployment_receipts": {
+    "governance-api-a": {
+      "recorded_at": "2026-11-24T05:18:08.694604+00:00",
+      "source_commit": "44a1da5",
+      "evidence_checkpoint": "f16c065",
+      "service": "governance-api-a",
+      "previous_container_id": "83bd84fe352c860ab9702081ac167269fd879e8e9aa6dd74d3d9ddb8d442e6f5",
+      "previous_image_id": "sha256:623669b2de81f7239bcfb32a5b072c263b158604886789203ffadb5ec79ce0ba",
+      "new_container_id": "9516cbea94391732a0ed7fcd2e47bbd96bf53f26f2f3b57fe1a437fb5a9f3c6a",
+      "new_image_id": "sha256:31040dfb1b12c990a0c4a94a4e033529c3e3ddcf709e7bdd24c9106af8801e2b",
+      "health": "healthy",
+      "source_correspondence": {
+        "main.py": "PASS",
+        "training.py": "PASS",
+        "workflow.py": "PASS"
+      },
+      "gateway_checks": 3,
+      "other_services_unchanged": 19,
+      "rollback_performed": false,
+      "result": "PASS"
+    },
+    "governance-api-b": {
+      "recorded_at": "2026-11-24T05:21:25.122807+00:00",
+      "source_commit": "44a1da5",
+      "evidence_checkpoint": "f16c065",
+      "service": "governance-api-b",
+      "previous_container_id": "88ede58dc87dd1823e40a2b3ab40025ee974caa9ae49b25a2abe0410fdd00a2f",
+      "previous_image_id": "sha256:e03c676e7c082640fff9ccb1f0bc891c033564bf1646c6506172f2c9b6f185cc",
+      "new_container_id": "036b79734b6bd65ffa2263008b23b55ed7b4abc510287bc392dbabce3fe0e922",
+      "new_image_id": "sha256:cc5b0434807c1159b9150145acc4f87ded40995554ef5cf1a1d9fcc2fd711a06",
+      "health": "healthy",
+      "source_correspondence": {
+        "main.py": "PASS",
+        "training.py": "PASS",
+        "workflow.py": "PASS"
+      },
+      "api_a_preserved": true,
+      "gateway_checks": 3,
+      "other_services_unchanged": 19,
+      "rollback_performed": false,
+      "result": "PASS"
+    },
+    "governance-portal": {
+      "recorded_at": "2026-11-24T05:22:35.107671+00:00",
+      "source_commit": "44a1da5",
+      "evidence_checkpoint": "f16c065",
+      "service": "governance-portal",
+      "previous_container_id": "87a14d82c6320d67b9910ed2d5a609bb187836dbf5837c75a33383cabf70d94f",
+      "previous_image_id": "sha256:fd54d727e4ed16b5e474665e89b5524a5b218c343ff6ea2f2ed91162c84b6619",
+      "new_container_id": "862263da8181e95b14ecdc294ec040a2fef577d3fa2fdd82f8b46809b8e65a54",
+      "new_image_id": "sha256:26feb8f246316c5d5f1d4133c0e7f5ff36593f058df4d0a9406a7823792b6567",
+      "health": "healthy",
+      "served_source_sha256": {
+        "owner-context.html": "85797e937e8aab8cc3255c8c380b83c518512f4932ff4cf84fcb75268ef366f7",
+        "owner-context.js": "e47a64a7e16a5b68c2fdc4ea5676db746c6b09c9b6b0c7c149404282f6be46b1"
+      },
+      "source_correspondence": "PASS",
+      "api_replicas_preserved": true,
+      "portal_and_gateway_checks": 3,
+      "other_services_unchanged": 19,
+      "rollback_performed": false,
+      "result": "PASS"
+    }
+  },
+  "operational_inventory": {
+    "appsmith": {
+      "container_id": "98027ec7fcec68e4b5464b34b0ec2b13a273dc737f93bd0493a4dc9ea3b9e31b",
+      "image_id": "sha256:49eb0d0968011fbd455913876db70a26ff466e735053cab0a8cac349bbd40b29",
+      "health": "healthy",
+      "restart_count": 0,
+      "updated_for_lo6": false
+    },
+    "appsmith-proxy": {
+      "container_id": "71a146cdfe791affef95191e3b34554fed589184b2ab27694394d1e8b22568e9",
+      "image_id": "sha256:6b08c1b9858ca9a7d99c1da13c3695081e0e604c6cf214ca26a7ce0e2c4fd9b4",
+      "health": "healthy",
+      "restart_count": 0,
+      "updated_for_lo6": false
+    },
+    "discovery": {
+      "container_id": "472b724affd7ee02844da05d22e9620acb58b6ae3ee90798cb5ca4e5b383e8d4",
+      "image_id": "sha256:9dc9acbc431f845bbf75d51b7b09d2b442938128bb9fe590586cf9a34ee068b9",
+      "health": "healthy",
+      "restart_count": 0,
+      "updated_for_lo6": false
+    },
+    "dlp-engine": {
+      "container_id": "80f0171fc5731ff9e256fbf148da7a3f923324b0292fea2eda87f7f6776a3360",
+      "image_id": "sha256:2705c436e933f2a293b32bd600cc1951d8b6f935c3d1815c3fcea827c265d242",
+      "health": "healthy",
+      "restart_count": 0,
+      "updated_for_lo6": false
+    },
+    "enterprise-discovery": {
+      "container_id": "f2ab0d618fc04d7995335aa51b9b73d6781d4339d713e4523bb3ddf371c43aad",
+      "image_id": "sha256:f6552e083854833af2664da4acb256c1d5ea1707355b82b599003ca00707532c",
+      "health": "healthy",
+      "restart_count": 0,
+      "updated_for_lo6": false
+    },
+    "governance-api": {
+      "container_id": "0fd161cf1d849d8aa570016985fe41216da3d884d7a25ba749b2ebd5e07ef6d0",
+      "image_id": "sha256:d9c844672e8ec6ed6fcde3f46bd28c1aaf46180eb68591713ed88b893e3d11e0",
+      "health": "healthy",
+      "restart_count": 0,
+      "updated_for_lo6": false
+    },
+    "governance-api-a": {
+      "container_id": "9516cbea94391732a0ed7fcd2e47bbd96bf53f26f2f3b57fe1a437fb5a9f3c6a",
+      "image_id": "sha256:31040dfb1b12c990a0c4a94a4e033529c3e3ddcf709e7bdd24c9106af8801e2b",
+      "health": "healthy",
+      "restart_count": 0,
+      "updated_for_lo6": true
+    },
+    "governance-api-b": {
+      "container_id": "036b79734b6bd65ffa2263008b23b55ed7b4abc510287bc392dbabce3fe0e922",
+      "image_id": "sha256:cc5b0434807c1159b9150145acc4f87ded40995554ef5cf1a1d9fcc2fd711a06",
+      "health": "healthy",
+      "restart_count": 0,
+      "updated_for_lo6": true
+    },
+    "governance-automation": {
+      "container_id": "adb8d90ce4f7bda6574bf67c00f0d8d42db9b55a6fbe00f2971768b18de190fa",
+      "image_id": "sha256:58edada92c989608226142b4a411331e9d35d6307de309996400f3e4eb869ed6",
+      "health": "healthy",
+      "restart_count": 0,
+      "updated_for_lo6": false
+    },
+    "governance-portal": {
+      "container_id": "862263da8181e95b14ecdc294ec040a2fef577d3fa2fdd82f8b46809b8e65a54",
+      "image_id": "sha256:26feb8f246316c5d5f1d4133c0e7f5ff36593f058df4d0a9406a7823792b6567",
+      "health": "healthy",
+      "restart_count": 0,
+      "updated_for_lo6": true
+    },
+    "grafana": {
+      "container_id": "7319e78b50f35e189fc84d04ecc871f350086d22a981a64ffc0fbd8bbe61e28e",
+      "image_id": "sha256:6ab635abac7deacbd439a1aaaa9eecda701af8088308054cefd19b2e800ec397",
+      "health": "healthy",
+      "restart_count": 0,
+      "updated_for_lo6": false
+    },
+    "integration-gateway": {
+      "container_id": "c210a9e3cd7e83daeedeadcdd13a7b30f403eb5bbcf4033b0911c17bfc5525bf",
+      "image_id": "sha256:9b2790664e0482b3f13b7366955f2f4b9d0ee62f9b401af8836245bbec4dc50f",
+      "health": "healthy",
+      "restart_count": 0,
+      "updated_for_lo6": false
+    },
+    "ml-analytics": {
+      "container_id": "42f8f33b27057d08b8c1d9109f7a0969a7220bbe5fd75359afe5fe735d0c1783",
+      "image_id": "sha256:e7ca620e3c12f8a50fc190a9f41eb04cbc8329ba89431e23c195c621a310ce48",
+      "health": "healthy",
+      "restart_count": 0,
+      "updated_for_lo6": false
+    },
+    "opa": {
+      "container_id": "fb821bfe37aa60dc3db1d62560e2aed753b01e3b523677499673640d637cceaf",
+      "image_id": "sha256:8cdf42e73fb8c03468f4a387e47f9e4239aa6c3c5323400ef17ecc87abe7ee94",
+      "health": "healthy",
+      "restart_count": 0,
+      "updated_for_lo6": false
+    },
+    "postgres": {
+      "container_id": "da8a08f065f5bf2c1fb696ef62c1e85ab35ebb54ad103c2a4996d5cb5598de2e",
+      "image_id": "sha256:db676a0ed906c00f55020fb8999e4fb30c598bf5c3b5c188630aef2812d3f11d",
+      "health": "healthy",
+      "restart_count": 0,
+      "updated_for_lo6": false
+    },
+    "prometheus": {
+      "container_id": "62e63a144a2c79a7c853222f81fe5414ba105a224011a004ee982410b7036aaa",
+      "image_id": "sha256:26bf7bb2ea9e4394b01ea4bd704e802ad4544eea9b2bc95a5dad244b342142d5",
+      "health": "healthy",
+      "restart_count": 0,
+      "updated_for_lo6": false
+    },
+    "risk-engine": {
+      "container_id": "c246ed79ee65956874186d004f99ba7793ad59d2fe2d0f656b36706c1a6844b1",
+      "image_id": "sha256:3a5e5edea2f4e30a93d33bf905437d1ceaa4881fbe36cd5f31789d3427820598",
+      "health": "healthy",
+      "restart_count": 0,
+      "updated_for_lo6": false
+    },
+    "security-scanner": {
+      "container_id": "66bd1ba5a453326cc391aa95be64fb011c3c5fed72d32a8f27ff5fec20967162",
+      "image_id": "sha256:ebb200eaf887642e9109b22e3b6debbe3cb8f6bb4e6055108ca8f62b73bef398",
+      "health": "healthy",
+      "restart_count": 0,
+      "updated_for_lo6": false
+    },
+    "sonarqube": {
+      "container_id": "2e3a538dcd01e2f8d0789337552c0f692831ce5bd7ff7287dc3cb8c9a522abea",
+      "image_id": "sha256:ab483559746cca36f446dde531f951a6d2ea010bf7a4a938dea24cd43e55c565",
+      "health": "healthy",
+      "restart_count": 0,
+      "updated_for_lo6": false
+    },
+    "vault": {
+      "container_id": "804debe4bc375713897042a7370f8d123e815048ae25f3cb0eea47fd8250c820",
+      "image_id": "sha256:ff11cc8062677525809ee58afac8d82c0a0a965b4dd4513e0d7d5b6f60b7fbc8",
+      "health": "healthy",
+      "restart_count": 0,
+      "updated_for_lo6": false
+    }
+  },
+  "operational_checks": {
+    "Governance API A \u2014 direct": [
+      {
+        "check": "API health",
+        "status": 200,
+        "result": "PASS"
+      },
+      {
+        "check": "OpenAPI availability",
+        "status": 200,
+        "result": "PASS"
+      },
+      {
+        "check": "Route registered: /training/catalog",
+        "method": "GET",
+        "result": "PASS"
+      },
+      {
+        "check": "Route registered: /training/assignments",
+        "method": "GET",
+        "result": "PASS"
+      },
+      {
+        "check": "Route registered: /training/status/detail",
+        "method": "GET",
+        "result": "PASS"
+      },
+      {
+        "check": "Route registered: /training/status",
+        "method": "GET",
+        "result": "PASS"
+      },
+      {
+        "check": "Route registered: /training/complete",
+        "method": "POST",
+        "result": "PASS"
+      },
+      {
+        "check": "/training/catalog without credential",
+        "status": 401,
+        "result": "PASS"
+      },
+      {
+        "check": "/training/catalog with malformed credential",
+        "status": 401,
+        "result": "PASS"
+      },
+      {
+        "check": "/training/catalog with unknown credential",
+        "status": 401,
+        "result": "PASS"
+      },
+      {
+        "check": "/training/assignments without credential",
+        "status": 401,
+        "result": "PASS"
+      },
+      {
+        "check": "/training/assignments with malformed credential",
+        "status": 401,
+        "result": "PASS"
+      },
+      {
+        "check": "/training/assignments with unknown credential",
+        "status": 401,
+        "result": "PASS"
+      },
+      {
+        "check": "/training/status/detail without credential",
+        "status": 401,
+        "result": "PASS"
+      },
+      {
+        "check": "/training/status/detail with malformed credential",
+        "status": 401,
+        "result": "PASS"
+      },
+      {
+        "check": "/training/status/detail with unknown credential",
+        "status": 401,
+        "result": "PASS"
+      },
+      {
+        "check": "Public training summary",
+        "status": 200,
+        "result": "PASS"
+      },
+      {
+        "check": "Public training summary",
+        "status": 200,
+        "result": "PASS"
+      },
+      {
+        "check": "Public summary restricted to aggregate count",
+        "result": "PASS"
+      },
+      {
+        "check": "Claimed subject does not disclose private records",
+        "result": "PASS"
+      }
+    ],
+    "Governance API B \u2014 direct": [
+      {
+        "check": "API health",
+        "status": 200,
+        "result": "PASS"
+      },
+      {
+        "check": "OpenAPI availability",
+        "status": 200,
+        "result": "PASS"
+      },
+      {
+        "check": "Route registered: /training/catalog",
+        "method": "GET",
+        "result": "PASS"
+      },
+      {
+        "check": "Route registered: /training/assignments",
+        "method": "GET",
+        "result": "PASS"
+      },
+      {
+        "check": "Route registered: /training/status/detail",
+        "method": "GET",
+        "result": "PASS"
+      },
+      {
+        "check": "Route registered: /training/status",
+        "method": "GET",
+        "result": "PASS"
+      },
+      {
+        "check": "Route registered: /training/complete",
+        "method": "POST",
+        "result": "PASS"
+      },
+      {
+        "check": "/training/catalog without credential",
+        "status": 401,
+        "result": "PASS"
+      },
+      {
+        "check": "/training/catalog with malformed credential",
+        "status": 401,
+        "result": "PASS"
+      },
+      {
+        "check": "/training/catalog with unknown credential",
+        "status": 401,
+        "result": "PASS"
+      },
+      {
+        "check": "/training/assignments without credential",
+        "status": 401,
+        "result": "PASS"
+      },
+      {
+        "check": "/training/assignments with malformed credential",
+        "status": 401,
+        "result": "PASS"
+      },
+      {
+        "check": "/training/assignments with unknown credential",
+        "status": 401,
+        "result": "PASS"
+      },
+      {
+        "check": "/training/status/detail without credential",
+        "status": 401,
+        "result": "PASS"
+      },
+      {
+        "check": "/training/status/detail with malformed credential",
+        "status": 401,
+        "result": "PASS"
+      },
+      {
+        "check": "/training/status/detail with unknown credential",
+        "status": 401,
+        "result": "PASS"
+      },
+      {
+        "check": "Public training summary",
+        "status": 200,
+        "result": "PASS"
+      },
+      {
+        "check": "Public training summary",
+        "status": 200,
+        "result": "PASS"
+      },
+      {
+        "check": "Public summary restricted to aggregate count",
+        "result": "PASS"
+      },
+      {
+        "check": "Claimed subject does not disclose private records",
+        "result": "PASS"
+      }
+    ],
+    "Governance API load balancer": [
+      {
+        "check": "API health",
+        "status": 200,
+        "result": "PASS"
+      },
+      {
+        "check": "OpenAPI availability",
+        "status": 200,
+        "result": "PASS"
+      },
+      {
+        "check": "Route registered: /training/catalog",
+        "method": "GET",
+        "result": "PASS"
+      },
+      {
+        "check": "Route registered: /training/assignments",
+        "method": "GET",
+        "result": "PASS"
+      },
+      {
+        "check": "Route registered: /training/status/detail",
+        "method": "GET",
+        "result": "PASS"
+      },
+      {
+        "check": "Route registered: /training/status",
+        "method": "GET",
+        "result": "PASS"
+      },
+      {
+        "check": "Route registered: /training/complete",
+        "method": "POST",
+        "result": "PASS"
+      },
+      {
+        "check": "/training/catalog without credential",
+        "status": 401,
+        "result": "PASS"
+      },
+      {
+        "check": "/training/catalog with malformed credential",
+        "status": 401,
+        "result": "PASS"
+      },
+      {
+        "check": "/training/catalog with unknown credential",
+        "status": 401,
+        "result": "PASS"
+      },
+      {
+        "check": "/training/assignments without credential",
+        "status": 401,
+        "result": "PASS"
+      },
+      {
+        "check": "/training/assignments with malformed credential",
+        "status": 401,
+        "result": "PASS"
+      },
+      {
+        "check": "/training/assignments with unknown credential",
+        "status": 401,
+        "result": "PASS"
+      },
+      {
+        "check": "/training/status/detail without credential",
+        "status": 401,
+        "result": "PASS"
+      },
+      {
+        "check": "/training/status/detail with malformed credential",
+        "status": 401,
+        "result": "PASS"
+      },
+      {
+        "check": "/training/status/detail with unknown credential",
+        "status": 401,
+        "result": "PASS"
+      },
+      {
+        "check": "Public training summary",
+        "status": 200,
+        "result": "PASS"
+      },
+      {
+        "check": "Public training summary",
+        "status": 200,
+        "result": "PASS"
+      },
+      {
+        "check": "Public summary restricted to aggregate count",
+        "result": "PASS"
+      },
+      {
+        "check": "Claimed subject does not disclose private records",
+        "result": "PASS"
+      }
+    ],
+    "Governance Portal reverse proxy": [
+      {
+        "check": "API health",
+        "status": 200,
+        "result": "PASS"
+      },
+      {
+        "check": "OpenAPI availability",
+        "status": 200,
+        "result": "PASS"
+      },
+      {
+        "check": "Route registered: /training/catalog",
+        "method": "GET",
+        "result": "PASS"
+      },
+      {
+        "check": "Route registered: /training/assignments",
+        "method": "GET",
+        "result": "PASS"
+      },
+      {
+        "check": "Route registered: /training/status/detail",
+        "method": "GET",
+        "result": "PASS"
+      },
+      {
+        "check": "Route registered: /training/status",
+        "method": "GET",
+        "result": "PASS"
+      },
+      {
+        "check": "Route registered: /training/complete",
+        "method": "POST",
+        "result": "PASS"
+      },
+      {
+        "check": "/training/catalog without credential",
+        "status": 401,
+        "result": "PASS"
+      },
+      {
+        "check": "/training/catalog with malformed credential",
+        "status": 401,
+        "result": "PASS"
+      },
+      {
+        "check": "/training/catalog with unknown credential",
+        "status": 401,
+        "result": "PASS"
+      },
+      {
+        "check": "/training/assignments without credential",
+        "status": 401,
+        "result": "PASS"
+      },
+      {
+        "check": "/training/assignments with malformed credential",
+        "status": 401,
+        "result": "PASS"
+      },
+      {
+        "check": "/training/assignments with unknown credential",
+        "status": 401,
+        "result": "PASS"
+      },
+      {
+        "check": "/training/status/detail without credential",
+        "status": 401,
+        "result": "PASS"
+      },
+      {
+        "check": "/training/status/detail with malformed credential",
+        "status": 401,
+        "result": "PASS"
+      },
+      {
+        "check": "/training/status/detail with unknown credential",
+        "status": 401,
+        "result": "PASS"
+      },
+      {
+        "check": "Public training summary",
+        "status": 200,
+        "result": "PASS"
+      },
+      {
+        "check": "Public training summary",
+        "status": 200,
+        "result": "PASS"
+      },
+      {
+        "check": "Public summary restricted to aggregate count",
+        "result": "PASS"
+      },
+      {
+        "check": "Claimed subject does not disclose private records",
+        "result": "PASS"
+      }
+    ]
+  },
+  "total_checks": 80,
+  "updated_services": 3,
+  "preserved_services": 17,
+  "training_records_modified": false,
+  "training_completion_post_executed": false,
+  "authenticated_positive_lifecycle": "Previously verified in isolated acceptance",
+  "rollback_protection_retained": true,
+  "result": "PASS"
+}
