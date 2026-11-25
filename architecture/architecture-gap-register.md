@@ -203,3 +203,15 @@ the architectural documentation findings.
 
 No application source, operational service, database or
 existing architecture artifact is changed by this register.
+
+## ARC-F21 remediation closure
+
+- Status: CLOSED within the verified deployment scope.
+- Finding: Appsmith Discovery runtime source mismatch.
+- Resolution: Source-only image correction and controlled deployment.
+- Acceptance: Two completed cycles, 18 stored observation markers,
+  zero detected errors and 19 other containers preserved.
+- Evidence: [ARC-F21 remediation acceptance](../compliance/evidence/ARC-F21-discovery-runtime-remediation.md).
+- Remaining boundaries: Native Appsmith deployment scope,
+  image provenance and portable deployment packaging.
+- Existing AG-series architecture gaps remain unchanged.
