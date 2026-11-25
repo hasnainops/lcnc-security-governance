@@ -1,0 +1,34 @@
+# Accepted local MVP deployment baseline.
+# Preserve until controlled upgrades are accepted.
+# Local accepted images must exist before deployment.
+services:
+  appsmith:
+    image: "appsmith/appsmith-ce@sha256:dc17b968c88eebf42b85c2e22b97efb55f2339b2d685e48f804c5f87bdd9d4e5"
+    pull_policy: never
+  discovery:
+    image: "lcnc-discovery-arc-f21-candidate:20261125T134034Z"
+    pull_policy: never
+  governance-api-a:
+    image: "lcnc-lo6-accepted-governance-api-a:20261124T050517297898Z"
+    pull_policy: never
+  governance-api-b:
+    image: "lcnc-lo6-accepted-governance-api-b:20261124T050517297898Z"
+    pull_policy: never
+  governance-portal:
+    image: "lcnc-lo6-accepted-governance-portal:20261124T050517297898Z"
+    pull_policy: never
+  grafana:
+    image: "grafana/grafana@sha256:ab5cb380e3ff3172d6c8bd2e7cfd31cce977d2881b260e1f5bc089bf0b759b43"
+    pull_policy: never
+  opa:
+    image: "openpolicyagent/opa@sha256:8523599954435a3659954ad51ee0304d22bd97576f16cdb02e5e39f38ff3962a"
+    pull_policy: never
+  postgres:
+    image: "postgres@sha256:9a8afca54e7861fd90fab5fdf4c42477a6b1cb7d293595148e674e0a3181de15"
+    pull_policy: never
+  prometheus:
+    image: "prom/prometheus@sha256:508729e0e2d18e11fd742a5a5ca70e557b940a93948c3c95fd0123a6fd538b69"
+    pull_policy: never
+  sonarqube:
+    image: "sonarqube@sha256:d4899d380ad9d7b63ebaa751e047f5a4f064f8902cdf7c1a3c3c96f7d71600ed"
+    pull_policy: never

@@ -228,3 +228,18 @@ existing architecture artifact is changed by this register.
 - ARC-I34 actual disaster recovery and restoration remain unverified.
 - Evidence: [Image reconciliation acceptance](../compliance/evidence/ARC-I31-I32-image-reconciliation.md).
 - Existing ARC-F21 closure and AG-series dispositions remain unchanged.
+
+## ARC-I33 default deployment configuration reconciliation
+
+- Default override: docker-compose.override.yml.
+- Ten accepted operational image overrides consolidated.
+- Explicit pull_policy never for the ten pinned services.
+- Standard Compose configuration verified.
+- All 20 local image references matched running images.
+- All 20 running container identities preserved.
+- Original rollout overrides and receipts retained.
+- No images pulled, rebuilt or deployed.
+- Six dependency upgrades remain outstanding.
+- Portable image packaging remains outstanding.
+- Explicit Compose file selections require reconciliation.
+- Existing ARC-F21 and ARC-I31/I32 dispositions preserved.
