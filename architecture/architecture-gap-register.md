@@ -215,3 +215,16 @@ existing architecture artifact is changed by this register.
 - Remaining boundaries: Native Appsmith deployment scope,
   image provenance and portable deployment packaging.
 - Existing AG-series architecture gaps remain unchanged.
+
+## ARC-I31/I32 image reconciliation
+
+- ARC-I31: MITIGATED within the combined local deployment configuration.
+- ARC-I32: OPEN for PostgreSQL 18.4 to 18.6 upgrade acceptance.
+- Six running dependency images pinned by repository digest.
+- All 20 running containers preserved.
+- Dependency upgrades remain OPEN for all six affected services.
+- Step 193 must record compatibility, security, recovery and upgrade dispositions.
+- ARC-I33 portable deployment packaging remains OPEN.
+- ARC-I34 actual disaster recovery and restoration remain unverified.
+- Evidence: [Image reconciliation acceptance](../compliance/evidence/ARC-I31-I32-image-reconciliation.md).
+- Existing ARC-F21 closure and AG-series dispositions remain unchanged.
