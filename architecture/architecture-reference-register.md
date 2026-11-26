@@ -129,11 +129,54 @@ API replicas means CMP-05 and CMP-11.
 | REL-32 | Host status collector | CAP-09 | Read-only platform-status snapshot |
 | REL-33 | Host credential maintenance | CMP-10 | Credential lifecycle operations |
 | REL-34 | CMP-08 | CMP-08 | Prometheus self-metrics scraping |
+| REL-35 | CMP-01 | CMP-12 | Configured Appsmith REST action integration; not universal runtime acceptance |
+| REL-36 | CMP-10 | CMP-03 | Database credential-management operations; not workload SQL forwarding |
+| REL-37 | Normalized discovery event source | CMP-14 | Enterprise discovery ingestion; production connector coverage not established |
+| REL-38 | CAP-10 via API replica | CMP-05 | Bounded functional inventory probe |
+| REL-39 | CAP-10 via API replica | CMP-11 | Bounded functional inventory probe |
+| REL-40 | CAP-10 via API replica | CMP-12 | Bounded inventory probe through stable API endpoint |
+| REL-41 | CAP-10 via API replica | CMP-07 | Bounded inventory probe through Portal API proxy |
+| REL-42 | CAP-10 via API replica | CMP-06 | Functional policy evaluation probe |
+| REL-43 | API replicas | Platform-status snapshot | Read-only host-generated status evidence |
 
 Assessment responses return to the originating caller.
 The table does not imply one-way-only protocols.
 
 The register is not an exhaustive endpoint inventory.
+
+REL-35 describes a configured application integration path.
+It does not establish that every exported Appsmith action is
+operational under the current network and authorization boundaries.
+
+REL-36 describes Vault database credential management.
+REL-12, REL-13 and REL-14 remain direct workload database
+relationships and must not be routed through Vault in diagrams.
+
+Technical component views may distribute the 20 deployed services
+across complementary diagrams for readability, provided their
+identities and responsibilities remain consistent.
+
+REL-37 identifies the normalized enterprise ingestion contract,
+not a claim of deployed production security-feed connectors.
+
+REL-38 through REL-42 represent read-only functional status
+assessment paths originating from an API replica.
+
+They must not be confused with Prometheus scrape targets.
+
+REL-43 identifies a read-only filesystem evidence dependency.
+It does not establish a direct API-to-Docker socket connection.
+
+Functional monitoring implementation anchors:
+
+- governance-api/app/functional_status.py
+- governance-api/app/opa_functional.py
+- governance-api/app/platform_status.py
+- scripts/collect-platform-status.py
+
+Automatic governance failure-handling implementation anchor:
+
+- governance-api/app/automatic_governance.py
 
 Relationship direction identifies the initiating caller unless
 the row explicitly describes evidence delivery or a conceptual
