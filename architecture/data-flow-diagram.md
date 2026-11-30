@@ -142,6 +142,10 @@ contract, not comprehensive production connector deployment.
 The external receiver represents the scoped controlled-egress
 destination, not every possible LCNC integration.
 
+The context diagram groups external interactions by role.
+The detailed views explain their internal processing and
+supporting operational paths.
+
 ## 4. DF-01 - Core governance and publication evidence
 
 ```mermaid
@@ -444,7 +448,18 @@ final destination validation and controlled HTTPS execution.
 The executor must reject unsafe destinations before sending.
 
 Authorization denial, transfer BLOCK, invalid evaluation
-and persistence failure do not permit outbound execution.
+and failure to persist the required evaluation prevent sending.
+
+For a valid BLOCK evaluation in controlled egress, the API
+records blocked_before_send without contacting the receiver.
+
+If an ALLOW evaluation is followed by final destination
+rejection, the API attempts to record blocked_before_send.
+The TM-21 constraint mismatch remains open for validation
+and remediation.
+
+A receipt persistence failure after sending cannot undo
+external delivery.
 
 Receipt persistence is separate from external execution.
 The TM-21 receipt-integrity concern remains open.
@@ -676,6 +691,12 @@ Vault performs separate database credential-management operations.
 Workload SQL does not flow through Vault.
 
 The Governance Portal does not access PostgreSQL directly.
+
+Appsmith maintains its own internal application storage.
+It is separate from the governance PostgreSQL database.
+
+The six registered stores describe governance and supporting
+evidence responsibilities, not every internal platform store.
 
 Prometheus TSDB is not the application governance database.
 
