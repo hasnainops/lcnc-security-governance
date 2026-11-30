@@ -266,12 +266,20 @@ def assign_required_training(
         for module_id, row in existing.items():
             if (
                 module_id not in recommended_ids
-                and row["status"]
-                in {
-                    "assigned",
-                    "unassigned",
-                    "overdue",
-                }
+                and (
+                    row["status"] in {
+                        "assigned",
+                        "unassigned",
+                        "overdue",
+                    }
+                    or (
+                        row["status"] == "completed"
+                        and (
+                            not subject_id
+                            or row["subject_id"] != subject_id
+                        )
+                    )
+                )
             ):
                 connection.execute(
                     """
@@ -393,7 +401,11 @@ def assign_required_training(
 
                 continue
 
-            if current["status"] == "completed":
+            if (
+                current["status"] == "completed"
+                and subject_id
+                and current["subject_id"] == subject_id
+            ):
                 connection.execute(
                     """
                     UPDATE training_assignments
@@ -419,7 +431,14 @@ def assign_required_training(
 
                 continue
 
-            if current["status"] == "not_required":
+            if (
+                current["status"] == "not_required"
+                or current["subject_id"] != subject_id
+                or (
+                    current["status"] == "completed"
+                    and not subject_id
+                )
+            ):
                 connection.execute(
                     """
                     UPDATE training_assignments
@@ -432,6 +451,7 @@ def assign_required_training(
                         assigned_at = %s,
                         due_at = %s,
                         completed_at = NULL,
+                        required = TRUE,
                         updated_at = %s
                     WHERE id = %s;
                     """,
@@ -460,6 +480,15 @@ def assign_required_training(
                     details={
                         "module_id": module_id,
                         "subject_id": subject_id,
+                        "previous_subject_id": current["subject_id"],
+                        "previous_status": current["status"],
+                        "previous_completed_at": (
+                            current["completed_at"].isoformat()
+                            if current["completed_at"] else None
+                        ),
+                        "ownership_changed": (
+                            current["subject_id"] != subject_id
+                        ),
                         "due_at": (
                             default_due_at.isoformat()
                         ),
@@ -628,11 +657,21 @@ def get_public_training_status(
             FROM training_assignments
             WHERE application_id = %s
               AND required = TRUE
-              AND status IN (
-                  'assigned',
-                  'overdue',
-                  'unassigned'
-              );
+              AND (
+              status NOT IN ('completed', 'not_required')
+              OR (
+                  status = 'completed'
+                  AND (
+                      subject_id IS NULL
+                      OR subject_id IS DISTINCT FROM (
+                          SELECT owner_email
+                          FROM applications
+                          WHERE applications.id =
+                              training_assignments.application_id
+                      )
+                  )
+              )
+          );
             """,
             (application_id,),
         ).fetchone()
@@ -699,8 +738,15 @@ def get_training_status(
         ]
     }
 
+    outstanding_ids = {
+        row.get("module_id")
+        for row in assignments
+        if row["required"]
+        and row["status"] in {"assigned", "overdue", "unassigned"}
+    }
+
     completed_recommended = (
-        completed_ids
+        (completed_ids - outstanding_ids)
         & recommended_ids
     )
 

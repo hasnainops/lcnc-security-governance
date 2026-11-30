@@ -161,10 +161,20 @@ def get_training_gate(
         FROM training_assignments
         WHERE application_id = %s
           AND required = TRUE
-          AND status IN (
-              'assigned',
-              'unassigned',
-              'overdue'
+          AND (
+              status NOT IN ('completed', 'not_required')
+              OR (
+                  status = 'completed'
+                  AND (
+                      subject_id IS NULL
+                      OR subject_id IS DISTINCT FROM (
+                          SELECT owner_email
+                          FROM applications
+                          WHERE applications.id =
+                              training_assignments.application_id
+                      )
+                  )
+              )
           )
         ORDER BY due_at ASC;
         """,

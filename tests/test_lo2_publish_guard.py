@@ -182,14 +182,14 @@ def state(monkeypatch):
                             fail_write=False, count=1)
     class Connection:
         def execute(self, sql, params):
-            if "FROM applications" in sql:
+            if "FROM training_assignments" in sql:
+                self.row = state.training
+            elif "FROM applications" in sql:
                 self.rows = [state.app] * state.count
             elif "FROM governance_decisions" in sql:
                 self.row = state.decision
             elif "FROM discovery_observations" in sql:
                 self.row = state.origin if "WHERE id=" in sql else state.source
-            elif "FROM training_assignments" in sql:
-                self.row = state.training
             elif "FROM approval_requests" in sql:
                 self.row = state.review
             elif "INSERT INTO access_decisions" in sql:

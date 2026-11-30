@@ -31,3 +31,4 @@
 !tests/test_aud03_egress_receipts_postgres.py
 !tests/test_aud06_jit_concurrency.py
 !tests/test_aud08_scan_freshness.py
+!tests/test_aud04_training_ownership.py

@@ -203,7 +203,21 @@ def check_publish(external_id, *, record_receipt=True, connection=None):
             WHERE id=%s AND application_id=%s AND source='appsmith'""",
                                     (origin_id, app["id"])).fetchone() if origin_id else None
         training = connection.execute("""SELECT id FROM training_assignments
-            WHERE application_id=%s AND required=TRUE AND status NOT IN ('completed', 'not_required') LIMIT 1""",
+            WHERE application_id=%s AND required=TRUE AND (
+              status NOT IN ('completed', 'not_required')
+              OR (
+                  status = 'completed'
+                  AND (
+                      subject_id IS NULL
+                      OR subject_id IS DISTINCT FROM (
+                          SELECT owner_email
+                          FROM applications
+                          WHERE applications.id =
+                              training_assignments.application_id
+                      )
+                  )
+              )
+          ) LIMIT 1""",
                                       (app["id"],)).fetchone()
         # Consult the existing governance policy too; a publish rule cannot
         # override a hard governance block. Do not replace historical decisions.

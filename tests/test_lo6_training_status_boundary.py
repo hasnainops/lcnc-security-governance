@@ -68,9 +68,12 @@ def test_public_summary_is_read_only_and_minimal(monkeypatch):
     query = connection.calls[1]["sql"]
 
     assert "required = TRUE" in query
-    assert "'assigned'" in query
-    assert "'overdue'" in query
-    assert "'unassigned'" in query
+    assert "status NOT IN ('completed', 'not_required')" in query
+    assert "status = 'completed'" in query
+    assert "subject_id IS NULL" in query
+    assert "subject_id IS DISTINCT FROM" in query
+    assert "SELECT owner_email" in query
+    assert "training_assignments.application_id" in query
 
 
 def test_public_summary_handles_unknown_application(monkeypatch):
