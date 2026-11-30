@@ -1,3 +1,4 @@
+from html import escape
 import json
 import os
 import urllib.request
@@ -382,23 +383,23 @@ def dashboard():
         <div class="card">
             <strong>Status:</strong> Healthy<br>
             <strong>Version:</strong> enterprise-discovery-v2<br>
-            <strong>Persistent discoveries:</strong> {count}
+            <strong>Persistent discoveries:</strong> {escape(str(count))}
         </div>
 
         <div class="card">
             <h3>Latest Discovery</h3>
-            <strong>Name:</strong> {latest_name}<br>
-            <strong>Source:</strong> {latest_source}<br>
-            <strong>Authorization:</strong> {latest_authorization}<br>
-            <strong>Handoff:</strong> {latest_status}
+            <strong>Name:</strong> {escape(str(latest_name))}<br>
+            <strong>Source:</strong> {escape(str(latest_source))}<br>
+            <strong>Authorization:</strong> {escape(str(latest_authorization))}<br>
+            <strong>Handoff:</strong> {escape(str(latest_status))}
         </div>
 
         <div class="card">
             <h3>ML Shadow IT Assessment</h3>
-            <strong>Status:</strong> {ml_status}<br>
-            <strong>Anomalous:</strong> {ml_anomalous}<br>
-            <strong>Decision score:</strong> {ml_score}<br>
-            <strong>Model:</strong> {ml_model}
+            <strong>Status:</strong> {escape(str(ml_status))}<br>
+            <strong>Anomalous:</strong> {escape(str(ml_anomalous))}<br>
+            <strong>Decision score:</strong> {escape(str(ml_score))}<br>
+            <strong>Model:</strong> {escape(str(ml_model))}
         </div>
 
         <div class="card">

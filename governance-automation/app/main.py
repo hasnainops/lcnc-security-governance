@@ -1,3 +1,4 @@
+from html import escape
 import os
 
 from datetime import datetime, timedelta, timezone
@@ -393,23 +394,23 @@ def dashboard():
         <div class="card">
             <strong>Status:</strong> Healthy<br>
             <strong>Pending approvals:</strong>
-            {counts["pending"]}<br>
+            {escape(str(counts["pending"]))}<br>
             <strong>Escalated:</strong>
-            {counts["escalated"]}<br>
+            {escape(str(counts["escalated"]))}<br>
             <strong>Decided:</strong>
-            {counts["decided"]}
+            {escape(str(counts["decided"]))}
         </div>
 
         <div class="card">
             <h3>Latest Approval</h3>
             <strong>Application:</strong>
-            {app_name}<br>
+            {escape(str(app_name))}<br>
             <strong>Governance outcome:</strong>
-            {outcome}<br>
+            {escape(str(outcome))}<br>
             <strong>Status:</strong>
-            {status}<br>
+            {escape(str(status))}<br>
             <strong>Required role:</strong>
-            {role}
+            {escape(str(role))}
         </div>
 
         <div class="card">
