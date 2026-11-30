@@ -871,3 +871,152 @@ def test_lo3_executive_summary(scenario, monkeypatch):
     )
 
     assert stale['approval_total'] == assessed['approval_total']
+
+
+@pytest.mark.parametrize(
+    "scenario_name,expected",
+    [
+        ("complete", "AUTO_APPROVE"),
+        ("missing_scan", "SECURITY_REVIEW"),
+        ("pending_anomaly", "SECURITY_REVIEW"),
+        ("pending_classification", "SECURITY_REVIEW"),
+        ("incomplete_collection", "SECURITY_REVIEW"),
+        ("mandatory_deny", "BLOCK"),
+    ],
+)
+def test_aud02_manual_automatic_consistency(
+    scenario, monkeypatch, scenario_name, expected
+):
+    m, c, app, state, rows, ns = prepare(scenario, monkeypatch)
+
+    workflow = importlib.import_module(
+        m.__package__ + ".workflow"
+    )
+
+    state["risk"] = {
+        "score": 10,
+        "level": "low",
+        "model_version": "test-risk",
+        "factors": [],
+    }
+
+    with c() as db:
+        db.execute(
+            """
+            UPDATE applications SET
+                data_classification='internal',
+                ml_classification_status='assessed',
+                ml_classification_review_required=FALSE,
+                ml_anomaly_status='assessed',
+                ml_anomalous=FALSE,
+                security_scan_status='scanned',
+                security_scan_passed=TRUE
+            WHERE id=%s
+            """,
+            (app,),
+        )
+
+        updates = {
+            "missing_scan":
+                "UPDATE applications SET security_scan_passed=NULL WHERE id=%s",
+            "pending_anomaly":
+                "UPDATE applications SET ml_anomaly_status='pending' WHERE id=%s",
+            "pending_classification":
+                "UPDATE applications SET ml_classification_status='pending' WHERE id=%s",
+            "incomplete_collection":
+                """
+                UPDATE discovery_observations
+                SET payload=jsonb_set(
+                    payload, '{collection_complete}', 'false'::jsonb
+                )
+                WHERE application_id=%s
+                """,
+        }
+
+        if scenario_name in updates:
+            db.execute(updates[scenario_name], (app,))
+
+    if scenario_name == "mandatory_deny":
+        state["allow"] = False
+
+    manual = workflow.run_governance_workflow(app)
+    automatic = m.evaluate_governance_if_needed(app)
+
+    assert manual["governance"]["outcome"] == expected
+    assert automatic["governance"]["outcome"] == expected
+
+    assert str(manual["governance"]["decision_id"]) == (
+        automatic["decision_id"]
+    )
+
+    assert len(rows("governance_decisions")) == 1
+    assert manual["application_id"] == app
+    assert manual["application_name"]
+    assert manual["risk"]["level"] == "low"
+    assert "policy" in manual
+    assert "training_automation" in manual
+    assert "approval_automation" in manual
+
+
+def test_aud02_manual_rejects_stale_observation(
+    scenario, monkeypatch
+):
+    m, c, app, state, rows, ns = prepare(scenario, monkeypatch)
+
+    workflow = importlib.import_module(
+        m.__package__ + ".workflow"
+    )
+
+    with c() as db:
+        db.execute(
+            """
+            UPDATE discovery_observations
+            SET observed_at=NOW()-INTERVAL '10 minutes'
+            WHERE application_id=%s
+            """,
+            (app,),
+        )
+
+    with pytest.raises(HTTPException) as exc:
+        workflow.run_governance_workflow(app)
+
+    assert exc.value.status_code == 409
+    assert not rows("governance_decisions")
+    assert state["routes"] == 0
+
+
+def test_aud02_manual_opa_outage_fails_closed(
+    scenario, monkeypatch
+):
+    m, c, app, state, rows, ns = prepare(scenario, monkeypatch)
+
+    workflow = importlib.import_module(
+        m.__package__ + ".workflow"
+    )
+
+    original = httpx.post
+
+    def fail_policy(url, **kwargs):
+        if "/v1/data/" in url:
+            raise httpx.ConnectError("Synthetic policy outage")
+        return original(url, **kwargs)
+
+    monkeypatch.setattr(httpx, "post", fail_policy)
+
+    with pytest.raises(HTTPException) as exc:
+        workflow.run_governance_workflow(app)
+
+    assert exc.value.status_code == 503
+    assert not rows("governance_decisions")
+    assert state["routes"] == 0
+
+    with c() as db:
+        count = db.execute(
+            """
+            SELECT count(*) AS n FROM risk_assessments
+            WHERE application_id=%s
+            """,
+            (app,),
+        ).fetchone()
+
+        assert count["n"] == 0

@@ -10,7 +10,7 @@ from psycopg.types.json import Jsonb
 from .database import get_connection
 from .assessment import assess_and_persist
 from .policy import evaluate_and_persist
-from .workflow import determine_outcome, SECURITY_GRC_REVIEWER_ROLE
+from .workflow import determine_guarded_outcome
 from .approval_automation import route_governance_approval
 from .training import assign_required_training
 
@@ -30,22 +30,6 @@ INPUT_FIELDS = (
     'security_highest_severity', 'security_scanner_version',
     'risk_score', 'risk_level', 'risk_model_version',
 )
-
-
-def review_reasons(app, source):
-    reasons = []
-    if source['payload'].get('collection_complete') is not True:
-        reasons.append('Discovery evidence is incomplete.')
-    if app.get('ml_classification_status') != 'assessed':
-        reasons.append('Current classification assessment is unavailable.')
-    if app.get('data_classification') in (None, 'unknown'):
-        reasons.append('Authoritative data classification requires review.')
-    if app.get('ml_anomaly_status') != 'assessed':
-        reasons.append('Current AI configuration/anomaly assessment is unavailable.')
-    if app.get('security_scan_status') != 'scanned' or app.get('security_scan_passed') is not True:
-        reasons.append('Security scanning is incomplete or has unresolved findings.')
-    return reasons
-
 
 
 def build_decision_binding(app, source, policy, outcome):
@@ -117,7 +101,7 @@ def build_decision_binding(app, source, policy, outcome):
     return digest, evidence
 
 
-def evaluate_governance_if_needed(application_id):
+def evaluate_governance_if_needed(application_id, *, manual_response=False):
     with get_connection() as connection:
         # Shared row lock serializes replicas and owner/source updates. Risk and
         # policy persistence use this same transaction; no nested connection locks.
@@ -146,13 +130,9 @@ def evaluate_governance_if_needed(application_id):
         # OPA is consulted each cycle, including policy-only changes. An outage
         # raises and rolls back, and cannot generate an approval.
         policy = evaluate_and_persist(application_id, connection=connection, persist=False)
-        outcome = determine_outcome({'level': risk['level']}, policy, app)
-        incomplete = review_reasons(app, source)
-        if policy['allowed'] and incomplete:
-            outcome = {'outcome': 'SECURITY_REVIEW', 'status': 'pending_review',
-                       'required_role': SECURITY_GRC_REVIEWER_ROLE,
-                       'reasons': list(dict.fromkeys(incomplete + (
-                           outcome['reasons'] if outcome['outcome'] == 'SECURITY_REVIEW' else [])))}
+        outcome = determine_guarded_outcome(
+            {"level": risk["level"]}, policy, app, source
+        )
         if datetime.now(timezone.utc)-source['observed_at'] > timedelta(minutes=3):
             raise HTTPException(409, 'Discovery evidence expired during evaluation')
         digest, source_evidence = build_decision_binding(
@@ -197,5 +177,25 @@ def evaluate_governance_if_needed(application_id):
         routing = {'status': 'pending', 'reason': 'training_assignment_failed'}
     else:
         routing = route_governance_approval(application_id)
+    if manual_response:
+        return {
+            "application_id": application_id,
+            "application_name": app["name"],
+            "risk": {
+                "score": risk["score"],
+                "level": risk["level"],
+                "model_version": risk["model_version"],
+                "factors": risk["factors"],
+            },
+            "policy": policy,
+            "governance": {
+                **outcome,
+                "decision_id": decision_id,
+                "created_at": decided_at,
+            },
+            "approval_automation": routing,
+            "training_automation": training,
+        }
+
     return {'action': action, 'decision_id': str(decision_id), 'governance': outcome,
             'approval_automation': routing, 'training_automation': training}

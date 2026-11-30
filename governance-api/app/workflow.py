@@ -1,6 +1,7 @@
 from time import perf_counter
 from uuid import UUID, uuid4
 
+from fastapi import HTTPException
 from psycopg.types.json import Jsonb
 
 from .approval_automation import route_governance_approval
@@ -104,10 +105,65 @@ def determine_outcome(
     }
 
 
+def review_reasons(app, source=None):
+    reasons = []
+    if source is not None and source['payload'].get('collection_complete') is not True:
+        reasons.append('Discovery evidence is incomplete.')
+    if app.get('ml_classification_status') != 'assessed':
+        reasons.append('Current classification assessment is unavailable.')
+    if app.get('data_classification') in (None, 'unknown'):
+        reasons.append('Authoritative data classification requires review.')
+    if app.get('ml_anomaly_status') != 'assessed':
+        reasons.append('Current AI configuration/anomaly assessment is unavailable.')
+    if app.get('security_scan_status') != 'scanned' or app.get('security_scan_passed') is not True:
+        reasons.append('Security scanning is incomplete or has unresolved findings.')
+    return reasons
+
+
+def determine_guarded_outcome(assessment, policy, application, source=None):
+    """Apply mandatory policy and evidence safeguards consistently."""
+
+    outcome = determine_outcome(assessment, policy, application)
+
+    if not policy["allowed"]:
+        return outcome
+
+    incomplete = review_reasons(application, source)
+
+    if incomplete:
+        return {
+            "outcome": "SECURITY_REVIEW",
+            "status": "pending_review",
+            "required_role": SECURITY_GRC_REVIEWER_ROLE,
+            "reasons": list(dict.fromkeys(incomplete + (
+                outcome["reasons"]
+                if outcome["outcome"] == "SECURITY_REVIEW"
+                else []
+            ))),
+        }
+
+    return outcome
+
+
 def run_governance_workflow(application_id: UUID):
     started_at = perf_counter()
 
     try:
+        from .automatic_governance import evaluate_governance_if_needed
+
+        result = evaluate_governance_if_needed(
+            application_id, manual_response=True
+        )
+
+        if result.get("action") == "pending":
+            raise HTTPException(
+                status_code=409,
+                detail="Fresh discovery evidence required",
+            )
+
+        if result.get("action") != "skipped":
+            return result
+
         assessment = assess_and_persist(application_id)
 
         RISK_ASSESSMENTS_TOTAL.labels(
@@ -134,7 +190,7 @@ def run_governance_workflow(application_id: UUID):
                 (application_id,),
             ).fetchone()
 
-        governance = determine_outcome(
+        governance = determine_guarded_outcome(
             assessment,
             policy,
             application or {},
