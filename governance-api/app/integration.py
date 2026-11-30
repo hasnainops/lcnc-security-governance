@@ -169,6 +169,104 @@ def _classify_destination(destination_url, *, include_addresses=False):
     return parsed, destination_trust
 
 
+def _validate_gateway_result(result, request):
+    """Reject malformed or inconsistent transfer evaluation evidence."""
+
+    def require(condition):
+        if not condition:
+            raise ValueError("Invalid integration Gateway response")
+
+    def nonempty(value):
+        return isinstance(value, str) and bool(value.strip())
+
+    require(isinstance(result, dict))
+
+    for field in (
+        "application_id",
+        "application_name",
+        "destination_trust",
+    ):
+        require(result.get(field) == request[field])
+
+    require(nonempty(result.get("gateway_version")))
+
+    allowed = result.get("allowed")
+    decision = result.get("decision")
+
+    require(type(allowed) is bool)
+    require(decision == ("allow" if allowed else "block"))
+
+    reasons = result.get("reasons")
+
+    require(isinstance(reasons, list) and bool(reasons))
+    require(all(nonempty(reason) for reason in reasons))
+
+    if allowed:
+        require(reasons == ["policy_requirements_satisfied"])
+    else:
+        require("policy_requirements_satisfied" not in reasons)
+
+    dlp = result.get("dlp")
+
+    require(isinstance(dlp, dict))
+
+    require(all(field in dlp for field in (
+        "engine_version",
+        "sensitive_data_detected",
+        "finding_count",
+        "highest_sensitivity",
+        "detected_types",
+    )))
+
+    require(nonempty(dlp["engine_version"]))
+
+    detected = dlp["sensitive_data_detected"]
+    count = dlp["finding_count"]
+    highest = dlp["highest_sensitivity"]
+    types = dlp["detected_types"]
+
+    require(type(detected) is bool)
+    require(type(count) is int and count >= 0)
+    require(detected == (count > 0))
+
+    require(isinstance(types, list))
+    require(all(nonempty(item) for item in types))
+    require(len(set(types)) == len(types))
+
+    if count == 0:
+        require(highest is None and not types)
+    else:
+        require(highest in ("confidential", "restricted"))
+        require(0 < len(types) <= count)
+
+    rank = {
+        "public": 0,
+        "internal": 1,
+        "confidential": 2,
+        "restricted": 3,
+    }
+
+    declared = request["declared_classification"]
+
+    require(declared in (*rank, "unknown"))
+
+    expected = max(
+        declared if declared != "unknown" else "public",
+        highest or "public",
+        key=rank.__getitem__,
+    )
+
+    require(result.get("effective_sensitivity") == expected)
+
+    if allowed:
+        require(request["destination_trust"] == "approved_external")
+        require(declared != "unknown")
+        require(expected != "restricted")
+        require(urlparse(request["destination_url"]).scheme == "https")
+
+    return result
+
+
 def evaluate_and_persist(
     application_id: UUID,
     payload: TransferEvaluationRequest,
@@ -238,14 +336,16 @@ def evaluate_and_persist(
         ) from exc
 
     except httpx.HTTPStatusError as exc:
-        detail = (
-            exc.response.json()
-            if exc.response.content
-            else {
+        try:
+            detail = exc.response.json()
+        except ValueError:
+            detail = None
+
+        if not isinstance(detail, dict):
+            detail = {
                 "decision": "block",
                 "reason": "gateway_error",
             }
-        )
 
         raise HTTPException(
             status_code=502,
@@ -261,7 +361,20 @@ def evaluate_and_persist(
             },
         ) from exc
 
-    result = response.json()
+    try:
+        result = _validate_gateway_result(
+            response.json(),
+            gateway_payload,
+        )
+    except (ValueError, TypeError, KeyError) as exc:
+        raise HTTPException(
+            status_code=502,
+            detail={
+                "decision": "block",
+                "reason": "gateway_invalid_response",
+            },
+        ) from exc
+
     event_id = uuid4()
 
     with get_connection() as connection:
