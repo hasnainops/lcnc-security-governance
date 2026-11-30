@@ -387,72 +387,69 @@ Prometheus metrics are not inputs to this ML pipeline.
 ```mermaid
 flowchart LR
 
-    CALLER["Scoped Transfer Caller"]
+    CALLER["Scoped caller"]
     ROUTE["CMP-12 API Caddy"]
 
-    subgraph PROCESS["Governance API - CMP-05 / CMP-11"]
-        AUTH(["CAP-05 Access Evaluation"])
-        EVAL(["Transfer Evaluation"])
-        SEND(["CAP-04 Controlled Egress Executor"])
+    subgraph API["CMP-05 / CMP-11 Governance API"]
+        AUTH["CAP-05 Authorization"]
+        EVAL["Transfer evaluation"]
+        SEND["CAP-04 Controlled HTTPS execution"]
     end
 
     VAULT["CMP-10 Vault"]
     AUTO["CMP-16 Governance Automation"]
-    OPA(["CMP-06 OPA"])
-    GW(["CMP-17 Integration Gateway"])
-    DLP(["CMP-18 DLP Engine"])
+    OPA["CMP-06 OPA"]
+    GW["CMP-17 Integration Gateway"]
+    DLP["CMP-18 DLP Engine"]
     DB[("CMP-03 PostgreSQL")]
-    EXT["Approved External Receiver"]
-    DNS["Configured DNS Resolver Dependency"]
+    DNS["DNS resolver"]
+    EXT["Approved external receiver"]
 
-    CALLER -->|"Application, operation, credential and transfer content"| ROUTE
-    ROUTE -->|"Routed transfer request"| AUTH
+    CALLER <-->|"Request / result"| ROUTE
+    ROUTE <-->|"Request / authorization result"| AUTH
 
-    AUTH -->|"Bearer identity validation"| VAULT
-    VAULT -->|"Applicable identity context"| AUTH
+    AUTH <-->|"Identity verification"| VAULT
+    AUTH <-->|"JIT export grant check"| AUTO
+    AUTH <-->|"Access and application policy"| OPA
+    AUTH <-->|"Application facts / decision evidence"| DB
 
-    AUTH -->|"Application, subject and export action"| AUTO
-    AUTO -->|"Applicable active JIT grant context"| AUTH
+    AUTH -->|"Authorized request"| EVAL
 
-    DB -->|"Registration and authoritative classification"| AUTH
+    EVAL <-->|"Initial destination validation"| DNS
+    EVAL <-->|"Content / transfer verdict"| GW
+    GW <-->|"Content / sensitivity findings"| DLP
+    EVAL <-->|"Application facts / evaluation record"| DB
 
-    AUTH -->|"Access and application policy inputs"| OPA
-    OPA -->|"Mandatory policy results"| AUTH
+    EVAL -->|"Valid persisted ALLOW"| SEND
 
-    AUTH -->|"Applicable authorized transfer context and content"| EVAL
+    SEND <-->|"Final destination validation"| DNS
+    SEND <-->|"HTTPS request / response"| EXT
+    SEND -->|"Execution receipt"| DB
 
-    DB -->|"Authoritative classification and application facts"| EVAL
-
-    EVAL -->|"Destination trust, classification and content"| GW
-    GW -->|"Content and field names"| DLP
-    DLP -->|"Sensitivity findings and detected types"| GW
-    GW -->|"Transfer verdict and safe inspection evidence"| EVAL
-
-    EVAL -->|"Transfer evaluation metadata"| DB
-
-    EVAL -->|"Eligible controlled-execution context and content"| SEND
-
-    SEND -->|"Approved hostname resolution"| DNS
-    DNS -->|"Resolved address information"| SEND
-
-    SEND -->|"Authorized scoped HTTPS payload"| EXT
-    EXT -->|"Upstream response"| SEND
-
-    SEND -->|"Execution outcome and applicable HTTP status"| DB
-
-    AUTH -->|"Applicable authorization result"| ROUTE
     EVAL -->|"Evaluation result"| ROUTE
     SEND -->|"Execution result"| ROUTE
-    ROUTE -->|"Decision or execution status"| CALLER
-
-    classDef protection fill:#dcfce7,stroke:#15803d,color:#14532d
-    classDef policy fill:#fef3c7,stroke:#b45309,color:#78350f
-    classDef store fill:#cffafe,stroke:#0e7490,color:#164e63
-
-    class AUTH,EVAL,SEND,GW,DLP protection
-    class OPA policy
-    class DB store
 ```
+
+Paired arrows represent request and response exchanges.
+
+Authorization verifies the caller, evaluates access policy,
+requires an active scoped JIT export grant and evaluates
+application policy.
+
+Initial destination validation precedes transfer evaluation.
+
+Only a valid, persisted ALLOW evaluation can proceed to
+final destination validation and controlled HTTPS execution.
+
+The executor must reject unsafe destinations before sending.
+
+Authorization denial, transfer BLOCK, invalid evaluation
+and persistence failure do not permit outbound execution.
+
+Receipt persistence is separate from external execution.
+The TM-21 receipt-integrity concern remains open.
+
+WF-07 describes the detailed operation and failure sequence.
 
 DF-03 describes information exchanges for the controlled-egress
 operation, not the exact chronological order of every check.
