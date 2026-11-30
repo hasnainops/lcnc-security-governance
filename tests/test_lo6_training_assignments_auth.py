@@ -1,3 +1,4 @@
+from contextlib import contextmanager
 """Owner-scoped assignment retrieval regression tests."""
 
 import ast
@@ -201,7 +202,7 @@ def make_client(events):
 
         return SUBJECT_ID
 
-    def retrieve(application_id):
+    def retrieve(application_id, *, connection):
         events.append(("retrieve", application_id))
 
         return {
@@ -220,10 +221,15 @@ def make_client(events):
             ],
         }
 
+    @contextmanager
+    def verified_read(application_id, authorization):
+        owner = verify(application_id, authorization)
+        yield object(), owner
+
     namespace = {
         "UUID": UUID,
         "Header": Header,
-        "verify_training_owner": verify,
+        "verified_training_read": verified_read,
         "get_training_assignments": retrieve,
     }
 

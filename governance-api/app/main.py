@@ -540,6 +540,7 @@ from .training import (
     get_training_assignments,
     get_public_training_status,
     verify_training_owner,
+    verified_training_read,
     get_training_status,
 )
 
@@ -566,15 +567,14 @@ def get_application_training_assignments(
     application_id: UUID,
     authorization: str | None = Header(default=None),
 ):
-    # Authenticate before retrieving or refreshing assignments.
-    owner_email = verify_training_owner(
-        application_id,
-        authorization,
-    )
-
-    result = get_training_assignments(
-        application_id
-    )
+    # Hold credential and application locks through retrieval.
+    with verified_training_read(
+        application_id, authorization
+    ) as (connection, owner_email):
+        result = get_training_assignments(
+            application_id,
+            connection=connection,
+        )
 
     # Do not disclose assignments belonging to other subjects,
     # including historical owners of the same application.
@@ -676,15 +676,14 @@ def get_application_training_status_detail(
     application_id: UUID,
     authorization: str | None = Header(default=None),
 ):
-    owner_email = verify_training_owner(
-        application_id,
-        authorization,
-    )
-
-    return get_training_status(
-        application_id,
-        owner_email,
-    )
+    with verified_training_read(
+        application_id, authorization
+    ) as (connection, owner_email):
+        return get_training_status(
+            application_id,
+            owner_email,
+            connection=connection,
+        )
 
 
 from .enterprise_handoff import (

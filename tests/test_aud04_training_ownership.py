@@ -401,3 +401,150 @@ def test_returning_owner_requires_current_assignment_completion(fixture):
     assert progress["approval_ready"] is False
 
     assert_gates(fixture, False)
+
+
+def aud15_make_overdue(fixture):
+
+    training, _, connect, app, *_ = fixture
+
+    training.assign_required_training(app)
+
+    with connect() as db:
+
+        db.execute(
+            """
+            UPDATE training_assignments
+            SET due_at=NOW()-INTERVAL '1 day'
+            WHERE application_id=%s
+            """,
+            (app,),
+        )
+
+
+def test_aud15_reconciliation_records_one_overdue_event(fixture):
+
+    training, _, connect, app, *_ = fixture
+
+    aud15_make_overdue(fixture)
+
+    training.assign_required_training(app)
+
+    assignment, _, events = state(connect, app)
+
+    assert assignment["status"] == "overdue"
+
+    overdue = [
+        event for event in events
+        if event["event_type"] == "training_overdue"
+    ]
+
+    assert len(overdue) == 1
+    assert overdue[0]["details"]["module_id"] == MODULE
+    assert overdue[0]["details"]["subject_id"] == OWNER_A
+
+    training.assign_required_training(app)
+    training.refresh_overdue_assignments(app)
+
+    assert len([
+        event for event in state(connect, app)[2]
+        if event["event_type"] == "training_overdue"
+    ]) == 1
+
+
+def test_aud15_overdue_event_failure_rolls_back(
+    fixture, monkeypatch
+):
+
+    training, _, connect, app, *_ = fixture
+
+    aud15_make_overdue(fixture)
+
+    before = state(connect, app)
+
+    original = training.insert_training_event
+
+    def fail_event(connection, assignment_id, event_type, **kwargs):
+
+        original(
+            connection, assignment_id, event_type, **kwargs
+        )
+
+        if event_type == "training_overdue":
+            raise RuntimeError("Synthetic audit persistence failure")
+
+    monkeypatch.setattr(
+        training, "insert_training_event", fail_event
+    )
+
+    with pytest.raises(
+        RuntimeError, match="Synthetic audit persistence failure"
+    ):
+        training.assign_required_training(app)
+
+    assert state(connect, app) == before
+    assert state(connect, app)[0]["status"] == "assigned"
+
+
+def test_aud15_private_read_holds_authorization_locks(fixture):
+
+    from psycopg.errors import LockNotAvailable
+
+    training, _, connect, app, _, token_a, *_ = fixture
+
+    training.assign_required_training(app)
+
+    digest = hashlib.sha256(token_a.encode()).hexdigest()
+
+    with training.verified_training_read(
+        app, "Bearer " + token_a
+    ) as (connection, owner):
+
+        assert owner == OWNER_A
+
+        result = training.get_training_status(
+            app, owner, connection=connection
+        )
+
+        assert result["subject_id"] == OWNER_A
+
+        # A second transaction cannot acquire the credential lock.
+        with connect() as observer:
+
+            lock = observer.execute(
+                """
+                SELECT pg_try_advisory_xact_lock(
+                    hashtextextended(%s,0)
+                ) AS acquired
+                """,
+                (digest,),
+            ).fetchone()
+
+            assert lock["acquired"] is False
+
+        # Nor can it acquire the application ownership lock.
+        with pytest.raises(LockNotAvailable):
+
+            with connect() as observer:
+
+                observer.execute(
+                    "SELECT id FROM applications WHERE id=%s "
+                    "FOR UPDATE NOWAIT",
+                    (app,),
+                )
+
+        assignments = training.get_training_assignments(
+            app, connection=connection
+        )
+
+        assert assignments["assignments"]
+
+    owner_change(connect, app, OWNER_B)
+
+    with pytest.raises(HTTPException) as exc:
+
+        with training.verified_training_read(
+            app, "Bearer " + token_a
+        ):
+            pytest.fail("Former owner obtained private training access")
+
+    assert exc.value.status_code == 403

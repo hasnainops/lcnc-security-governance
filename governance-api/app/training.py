@@ -1,4 +1,4 @@
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid4
 
@@ -32,11 +32,16 @@ class TrainingCompletionRequest(BaseModel):
 def verify_training_owner(
     application_id: UUID,
     authorization: str | None,
+    *,
+    connection=None,
 ):
     """Verify a revocable owner credential for training reads."""
     digest = token_digest(authorization)
 
-    with get_connection() as connection:
+    borrowed = connection is not None
+
+    with (nullcontext(connection) if borrowed
+          else get_connection()) as connection:
         # Serialize with the existing credential revocation helper.
         connection.execute(
             "SELECT pg_advisory_xact_lock("
@@ -71,7 +76,7 @@ def verify_training_owner(
             """
             SELECT id, owner_email
             FROM applications
-            WHERE id = %s;
+            WHERE id = %s FOR UPDATE;
             """,
             (application_id,),
         ).fetchone()
@@ -93,7 +98,39 @@ def verify_training_owner(
                 detail="Credential does not match the current owner.",
             )
 
+        if borrowed:
+            active = connection.execute(
+                """
+                SELECT application_id
+                FROM application_owner_credentials
+                WHERE token_sha256 = %s
+                  AND revoked_at IS NULL
+                  AND expires_at > clock_timestamp();
+                """,
+                (digest,),
+            ).fetchone()
+
+            if active is None:
+                raise HTTPException(
+                    401, "Owner credential expired or revoked."
+                )
+
     return owner_email
+
+
+@contextmanager
+def verified_training_read(application_id, authorization):
+    # Reject malformed credentials before opening a connection.
+    token_digest(authorization)
+
+    with get_connection() as connection:
+        owner_email = verify_training_owner(
+            application_id,
+            authorization,
+            connection=connection,
+        )
+
+        yield connection, owner_email
 
 
 def insert_training_event(
@@ -536,6 +573,22 @@ def assign_required_training(
                 ),
             )
 
+            if (
+                effective_status == "overdue"
+                and current["status"] != "overdue"
+            ):
+                insert_training_event(
+                    connection,
+                    current["id"],
+                    "training_overdue",
+                    actor="governance-automation",
+                    details={
+                        "module_id": module_id,
+                        "subject_id": subject_id,
+                        "due_at": current["due_at"].isoformat(),
+                    },
+                )
+
         assignments = get_training_assignments(
             application_id,
             connection=connection,
@@ -686,16 +739,26 @@ def get_public_training_status(
 def get_training_status(
     application_id: UUID,
     subject_id: str,
+    *,
+    connection=None,
 ):
+    options = (
+        {"connection": connection}
+        if connection is not None else {}
+    )
+
     guidance = build_guidance(
-        application_id
+        application_id,
+        **options,
     )
 
     refresh_overdue_assignments(
-        application_id
+        application_id,
+        **options,
     )
 
-    with get_connection() as connection:
+    with (nullcontext(connection) if connection is not None
+          else get_connection()) as connection:
         completed = connection.execute(
             """
             SELECT
@@ -1005,12 +1068,13 @@ def complete_training(
             },
         )
 
-        connection.commit()
+        status = get_training_status(
+            application_id,
+            owner_email,
+            connection=connection,
+        )
 
-    status = get_training_status(
-        application_id,
-        owner_email,
-    )
+        connection.commit()
 
     return {
         "completion": completion,

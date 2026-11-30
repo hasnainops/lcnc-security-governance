@@ -1,3 +1,4 @@
+from contextlib import contextmanager
 """LO6.1 training-status disclosure and mutation boundary."""
 
 import ast
@@ -146,7 +147,7 @@ def build_client(events):
 
         return "verified-owner@example.com"
 
-    def private_status(application_id, subject_id):
+    def private_status(application_id, subject_id, *, connection):
         events.append(("private", subject_id))
 
         assert subject_id == "verified-owner@example.com"
@@ -158,11 +159,16 @@ def build_client(events):
             ],
         }
 
+    @contextmanager
+    def verified_read(application_id, authorization):
+        owner = verify_owner(application_id, authorization)
+        yield object(), owner
+
     namespace = {
         "UUID": UUID,
         "Header": Header,
         "get_public_training_status": public_status,
-        "verify_training_owner": verify_owner,
+        "verified_training_read": verified_read,
         "get_training_status": private_status,
     }
 

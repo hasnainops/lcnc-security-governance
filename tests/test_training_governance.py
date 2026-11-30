@@ -201,7 +201,7 @@ def test_complete_training_persists_completion_and_assignment(
     monkeypatch.setattr(
         training,
         "get_training_status",
-        lambda application_id, subject_id: expected_status,
+        lambda application_id, subject_id, **kwargs: expected_status,
     )
 
     payload = training.TrainingCompletionRequest(

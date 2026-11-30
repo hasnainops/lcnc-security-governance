@@ -278,7 +278,7 @@ def test_authenticated_owner_completion_is_audited(
     monkeypatch.setattr(
         training,
         "get_training_status",
-        lambda application_id, subject_id: expected_status,
+        lambda application_id, subject_id, **kwargs: expected_status,
     )
 
     result = training.complete_training(

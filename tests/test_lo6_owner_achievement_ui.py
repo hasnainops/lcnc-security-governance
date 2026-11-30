@@ -93,5 +93,5 @@ def test_backend_requires_owner_verification():
 
     section = source[start:start + 650]
 
-    assert "verify_training_owner(" in section
+    assert "verified_training_read(" in section
     assert "get_training_status(" in section
