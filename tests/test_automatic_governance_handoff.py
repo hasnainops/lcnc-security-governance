@@ -1192,3 +1192,94 @@ def test_aud09_partial_failure_and_retry(
     assert retried["approval_automation"]["status"] == "routed"
     assert len(rows("governance_decisions")) == 1
     assert len(rows("approval_requests")) == 1
+
+
+def test_aud12_metrics_count_committed_decisions_once(
+    scenario, monkeypatch
+):
+
+    m, c, app, state, rows, ns = prepare(
+        scenario, monkeypatch
+    )
+
+    first = m.evaluate_governance_if_needed(app)
+
+    assert first["action"] == "evaluated"
+
+    assert m.RISK_ASSESSMENTS_TOTAL.labels.return_value.inc.call_count == 1
+    assert m.RISK_SCORE.observe.call_count == 1
+    assert m.POLICY_DECISIONS_TOTAL.labels.return_value.inc.call_count == 1
+    assert m.GOVERNANCE_OUTCOMES_TOTAL.labels.return_value.inc.call_count == 1
+
+    second = m.evaluate_governance_if_needed(app)
+
+    assert second["action"] == "reused"
+    assert second["decision_id"] == first["decision_id"]
+
+    assert m.RISK_ASSESSMENTS_TOTAL.labels.return_value.inc.call_count == 1
+    assert m.POLICY_DECISIONS_TOTAL.labels.return_value.inc.call_count == 1
+    assert m.GOVERNANCE_OUTCOMES_TOTAL.labels.return_value.inc.call_count == 1
+    assert m.GOVERNANCE_WORKFLOW_DURATION.observe.call_count == 2
+
+    state["allow"] = False
+
+    third = m.evaluate_governance_if_needed(app)
+
+    assert third["action"] == "evaluated"
+    assert third["governance"]["outcome"] == "BLOCK"
+
+    assert m.POLICY_DECISIONS_TOTAL.labels.return_value.inc.call_count == 2
+    assert m.GOVERNANCE_OUTCOMES_TOTAL.labels.return_value.inc.call_count == 2
+    assert len(rows("governance_decisions")) == 2
+
+
+def test_aud12_rolled_back_decision_not_counted(
+    scenario, monkeypatch
+):
+
+    m, c, app, state, rows, ns = prepare(
+        scenario, monkeypatch
+    )
+
+    original = httpx.post
+
+    def unavailable_policy(url, **kwargs):
+        if "/v1/data/" in url:
+            raise httpx.ConnectError("Synthetic OPA outage")
+        return original(url, **kwargs)
+
+    monkeypatch.setattr(
+        httpx, "post", unavailable_policy
+    )
+
+    with pytest.raises(HTTPException):
+        m.evaluate_governance_if_needed(app)
+
+    assert not rows("governance_decisions")
+
+    assert not m.RISK_ASSESSMENTS_TOTAL.labels.called
+    assert not m.RISK_SCORE.observe.called
+    assert not m.POLICY_DECISIONS_TOTAL.labels.called
+    assert not m.GOVERNANCE_OUTCOMES_TOTAL.labels.called
+
+    # Failed workflow attempts still contribute to timing.
+    assert m.GOVERNANCE_WORKFLOW_DURATION.observe.call_count == 1
+
+
+def test_aud12_manual_delegation_records_duration_once(
+    scenario, monkeypatch
+):
+
+    m, c, app, state, rows, ns = prepare(
+        scenario, monkeypatch
+    )
+
+    workflow = importlib.import_module(
+        m.__package__ + ".workflow"
+    )
+
+    result = workflow.run_governance_workflow(app)
+
+    assert result["governance"]["decision_id"]
+    assert m.GOVERNANCE_WORKFLOW_DURATION.observe.call_count == 1
+    assert m.GOVERNANCE_OUTCOMES_TOTAL.labels.return_value.inc.call_count == 1

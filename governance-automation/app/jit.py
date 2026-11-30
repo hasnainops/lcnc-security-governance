@@ -1,3 +1,4 @@
+import logging
 import os
 
 from datetime import datetime, timedelta, timezone
@@ -213,13 +214,28 @@ _jit_stop_event = Event()
 
 
 def jit_expiry_worker():
+    logger = logging.getLogger("uvicorn.error")
+    failed = False
+
     while not _jit_stop_event.wait(
         JIT_EXPIRY_INTERVAL_SECONDS
     ):
         try:
             expire_grants()
-        except Exception:
-            pass
+
+        except Exception as exc:
+            logger.error(
+                "Background worker failed: worker=jit_expiry error_type=%s",
+                type(exc).__name__,
+            )
+            failed = True
+
+        else:
+            if failed:
+                logger.info(
+                    "Background worker recovered: worker=jit_expiry"
+                )
+                failed = False
 
 
 def start_jit_expiry_worker():

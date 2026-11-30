@@ -1,5 +1,6 @@
 """Scheduled governance with atomic decisions and retryable downstream delivery."""
 import hashlib
+from time import perf_counter
 import json
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
@@ -16,6 +17,13 @@ from .workflow import (
 )
 from .approval_automation import route_governance_approval
 from .training import assign_required_training
+from .metrics import (
+    GOVERNANCE_OUTCOMES_TOTAL,
+    GOVERNANCE_WORKFLOW_DURATION,
+    POLICY_DECISIONS_TOTAL,
+    RISK_ASSESSMENTS_TOTAL,
+    RISK_SCORE,
+)
 
 # Values that affect decisions; poll timestamps and inferred assessment IDs are
 # deliberately excluded. Changed model identity and owner attestations are inputs.
@@ -105,6 +113,22 @@ def build_decision_binding(app, source, policy, outcome):
 
 
 def evaluate_governance_if_needed(application_id, *, manual_response=False):
+    started_at = perf_counter()
+
+    try:
+        return _evaluate_governance(
+            application_id,
+            manual_response=manual_response,
+        )
+
+    finally:
+        if not manual_response:
+            GOVERNANCE_WORKFLOW_DURATION.observe(
+                perf_counter() - started_at
+            )
+
+
+def _evaluate_governance(application_id, *, manual_response=False):
     with get_connection() as connection:
         # Shared row lock serializes replicas and owner/source updates. Risk and
         # policy persistence use this same transaction; no nested connection locks.
@@ -125,7 +149,12 @@ def evaluate_governance_if_needed(application_id, *, manual_response=False):
 
         risk = connection.execute('''SELECT * FROM risk_assessments WHERE application_id=%s
             ORDER BY assessed_at DESC LIMIT 1''', (application_id,)).fetchone()
-        if app.get('risk_status') != 'assessed' or risk is None:
+        risk_created = (
+            app.get('risk_status') != 'assessed'
+            or risk is None
+        )
+
+        if risk_created:
             assess_and_persist(application_id, connection=connection)
             app = connection.execute('SELECT * FROM applications WHERE id=%s', (application_id,)).fetchone()
             risk = connection.execute('''SELECT * FROM risk_assessments WHERE application_id=%s
@@ -184,6 +213,23 @@ def evaluate_governance_if_needed(application_id, *, manual_response=False):
             )
             training_ready = False
             pending_reason = "fresh_observation_required"
+
+    if risk_created:
+        RISK_ASSESSMENTS_TOTAL.labels(
+            level=risk["level"]
+        ).inc()
+
+        RISK_SCORE.observe(risk["score"])
+
+    if action == "evaluated":
+        POLICY_DECISIONS_TOTAL.labels(
+            action=policy["action"]
+        ).inc()
+
+        GOVERNANCE_OUTCOMES_TOTAL.labels(
+            outcome=outcome["outcome"],
+            status=outcome["status"],
+        ).inc()
 
     if training_ready:
         routing = route_governance_approval(application_id)

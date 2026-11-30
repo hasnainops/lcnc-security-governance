@@ -1,3 +1,4 @@
+import logging
 from html import escape
 import os
 
@@ -285,13 +286,28 @@ _stop_event = Event()
 
 
 def escalation_worker():
+    logger = logging.getLogger("uvicorn.error")
+    failed = False
+
     while not _stop_event.wait(
         ESCALATION_INTERVAL_SECONDS
     ):
         try:
             escalate_overdue()
-        except Exception:
-            pass
+
+        except Exception as exc:
+            logger.error(
+                "Background worker failed: worker=approval_escalation error_type=%s",
+                type(exc).__name__,
+            )
+            failed = True
+
+        else:
+            if failed:
+                logger.info(
+                    "Background worker recovered: worker=approval_escalation"
+                )
+                failed = False
 
 
 @app.on_event("startup")
