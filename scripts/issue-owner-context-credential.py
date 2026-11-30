@@ -36,6 +36,189 @@ def sql_document(document):
     return f"SELECT convert_from(decode('{encoded}', 'base64'), 'UTF8')::jsonb AS value"
 
 
+
+def issue_statement(document, transfer_owner=False):
+    transfer = "TRUE" if transfer_owner else "FALSE"
+
+    return f"""
+BEGIN;
+
+DO $issue$
+DECLARE
+    doc jsonb;
+    app_id uuid;
+    app_row record;
+    old_subject text;
+    old_digest text;
+    changing boolean;
+BEGIN
+    SELECT value INTO doc
+    FROM ({sql_document(document)}) AS decoded;
+
+    app_id := (doc->>'application_id')::uuid;
+
+    -- Serialize concurrent issuance for the same application.
+    PERFORM pg_advisory_xact_lock(
+        19305, hashtext(app_id::text)
+    );
+
+    -- Use the existing credential lock protocol.
+    -- Lock credentials before the application row to avoid
+    -- reversing the existing authorization lock order.
+    FOR old_digest IN
+        SELECT token_sha256
+        FROM public.application_owner_credentials
+        WHERE application_id = app_id
+          AND revoked_at IS NULL
+        ORDER BY token_sha256
+    LOOP
+        PERFORM pg_advisory_xact_lock(
+            hashtextextended(old_digest, 0)
+        );
+    END LOOP;
+
+    SELECT * INTO app_row
+    FROM public.applications
+    WHERE id = app_id AND platform = 'appsmith'
+    FOR UPDATE;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Existing Appsmith application required';
+    END IF;
+
+    IF app_row.owner_context_id IS NOT NULL THEN
+        SELECT subject_id INTO old_subject
+        FROM public.application_owner_contexts
+        WHERE id = app_row.owner_context_id;
+    END IF;
+
+    changing := (
+        NULLIF(app_row.owner_email, '') IS NOT NULL
+        OR app_row.owner_context_id IS NOT NULL
+    ) AND (
+        app_row.owner_email IS DISTINCT FROM doc->>'owner_email'
+    );
+
+    IF changing AND NOT {transfer} THEN
+        RAISE EXCEPTION 'Explicit ownership transfer required';
+    END IF;
+
+    -- Training subjects use email addresses in this MVP.
+    -- Do not silently replace identities sharing that address.
+    IF NOT changing
+       AND old_subject IS NOT NULL
+       AND old_subject IS DISTINCT FROM doc->>'subject_id'
+    THEN
+        RAISE EXCEPTION 'Owner subject identity mismatch';
+    END IF;
+
+    UPDATE public.application_owner_credentials
+    SET revoked_at = clock_timestamp()
+    WHERE application_id = app_id
+      AND revoked_at IS NULL;
+
+    IF changing THEN
+
+        -- Preserve historical declarations, but remove their
+        -- authority over the newly assigned owner.
+        UPDATE public.applications
+        SET owner_context_id = NULL,
+            owner_name = doc->>'owner_name',
+            owner_email = doc->>'owner_email',
+            business_purpose = NULL,
+            data_fields = NULL,
+            risk_status = 'stale',
+            risk_score = NULL,
+            risk_level = NULL,
+            risk_model_version = NULL,
+            risk_assessed_at = NULL,
+            ml_anomaly_status = 'stale',
+            ml_anomalous = NULL,
+            ml_decision_score = NULL,
+            ml_model_version = NULL,
+            ml_assessed_at = NULL,
+            ml_classification_status = 'stale',
+            ml_suggested_classification = NULL,
+            ml_classification_confidence = NULL,
+            ml_classification_review_required = NULL,
+            ml_classification_model_version = NULL,
+            ml_classified_at = NULL,
+            ml_classification_input_sha256 = NULL,
+            ml_classification_provenance = NULL,
+            ml_classification_lease_id = NULL,
+            ml_classification_lease_until = NULL,
+            ml_classification_pending_reasons =
+                '["owner_attestation_required"]'::jsonb,
+            security_scan_status = 'stale',
+            security_scan_passed = NULL,
+            security_finding_count = NULL,
+            security_highest_severity = NULL,
+            security_scanner_version = NULL,
+            security_scanned_at = NULL,
+            governance_status = 'stale',
+            governance_outcome = NULL,
+            governance_decided_at = NULL,
+            updated_at = clock_timestamp()
+        WHERE id = app_id;
+
+        -- Preserve prior assignment state before resetting it.
+        -- Historical training completions are not deleted.
+        INSERT INTO public.training_events (
+            id, training_assignment_id, event_type,
+            actor, details
+        )
+        SELECT gen_random_uuid(), id,
+               'training_reassigned',
+               doc->>'issued_by',
+               jsonb_build_object(
+                   'module_id', module_id,
+                   'previous_subject_id', subject_id,
+                   'previous_status', status,
+                   'previous_completed_at', completed_at,
+                   'subject_id', doc->>'owner_email',
+                   'ownership_changed', TRUE
+               )
+        FROM public.training_assignments
+        WHERE application_id = app_id
+          AND required = TRUE
+          AND status <> 'not_required';
+
+        UPDATE public.training_assignments
+        SET subject_id = doc->>'owner_email',
+            status = 'assigned',
+            completed_at = NULL,
+            assigned_at = clock_timestamp(),
+            due_at = clock_timestamp() + INTERVAL '7 days',
+            updated_at = clock_timestamp()
+        WHERE application_id = app_id
+          AND required = TRUE
+          AND status <> 'not_required';
+
+    END IF;
+
+    INSERT INTO public.application_owner_credentials (
+        id, application_id, token_sha256, subject_id,
+        owner_name, owner_email, issued_by, expires_at
+    )
+    VALUES (
+        (doc->>'id')::uuid,
+        app_id,
+        doc->>'token_sha256',
+        doc->>'subject_id',
+        doc->>'owner_name',
+        doc->>'owner_email',
+        doc->>'issued_by',
+        (doc->>'expires_at')::timestamptz
+    );
+END
+$issue$;
+
+SELECT json_build_object('issued', 1);
+
+COMMIT;
+"""
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--application-id", type=UUID)
@@ -45,6 +228,11 @@ def main():
     parser.add_argument("--days", type=int, default=7)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--revoke", type=UUID)
+    parser.add_argument(
+        "--transfer-owner",
+        action="store_true",
+        help="Explicitly authorize transfer to a different owner email",
+    )
     args = parser.parse_args()
     if args.revoke:
         result = database_json(
@@ -84,14 +272,10 @@ def main():
                        "token": token, "expires_at": expires.isoformat()}, handle)
             handle.write("\n")
         result = database_json(
-            "WITH d AS (" + sql_document(document) + "), inserted AS ("
-            "INSERT INTO application_owner_credentials "
-            "(id, application_id, token_sha256, subject_id, owner_name, owner_email, issued_by, expires_at) "
-            "SELECT (value->>'id')::uuid, a.id, value->>'token_sha256', value->>'subject_id', "
-            "value->>'owner_name', value->>'owner_email', value->>'issued_by', (value->>'expires_at')::timestamptz "
-            "FROM d JOIN applications a ON a.id=(value->>'application_id')::uuid "
-            "WHERE a.platform='appsmith' RETURNING id) "
-            "SELECT json_build_object('issued', COUNT(*)) FROM inserted;"
+            issue_statement(
+                document,
+                transfer_owner=args.transfer_owner,
+            )
         )
         if result["issued"] != 1:
             raise RuntimeError("An existing Appsmith inventory application is required")

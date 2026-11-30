@@ -32,3 +32,5 @@
 !tests/test_aud06_jit_concurrency.py
 !tests/test_aud08_scan_freshness.py
 !tests/test_aud04_training_ownership.py
+!scripts/issue-owner-context-credential.py
+!tests/test_aud05_owner_credentials.py

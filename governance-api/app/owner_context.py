@@ -88,12 +88,55 @@ def save_owner_context(application_id: UUID, payload: OwnerContextRequest, autho
             raise HTTPException(404, "Application not found")
         if application["platform"] != "appsmith":
             raise HTTPException(409, "This declaration flow covers the Appsmith MVP")
+        active = connection.execute(
+            """SELECT id FROM application_owner_credentials
+               WHERE id = %s AND token_sha256 = %s
+                 AND revoked_at IS NULL
+                 AND expires_at > clock_timestamp();""",
+            (credential["id"], digest),
+        ).fetchone()
+
+        if active is None:
+            raise HTTPException(
+                401, "Invalid, expired or revoked owner credential"
+            )
+
+        if (
+            application["owner_email"]
+            and application["owner_email"] != credential["owner_email"]
+        ):
+            raise HTTPException(
+                403, "Credential does not match the current owner"
+            )
+
         existing = None
         if application.get("owner_context_id"):
             existing = connection.execute(
                 "SELECT * FROM application_owner_contexts WHERE id = %s AND application_id = %s;",
                 (application["owner_context_id"], application_id),
             ).fetchone()
+        if existing and (
+            existing["subject_id"] != credential["subject_id"]
+            or existing["owner_email"] != credential["owner_email"]
+            or not application["owner_email"]
+        ):
+            raise HTTPException(
+                403, "Ownership transfer requires operator authorization"
+            )
+
+        if not application["owner_email"] and existing is None:
+            latest = connection.execute(
+                """SELECT id FROM application_owner_credentials
+                   WHERE application_id = %s
+                   ORDER BY issued_at DESC, id DESC LIMIT 1;""",
+                (application_id,),
+            ).fetchone()
+
+            if latest is None or latest["id"] != credential["id"]:
+                raise HTTPException(
+                    403, "Credential has been superseded"
+                )
+
         if existing and existing["payload_sha256"] == payload_hash and existing["subject_id"] == credential["subject_id"]:
             return {"action": "unchanged", "context_id": existing["id"], "declared_at": existing["declared_at"]}
         context_id = uuid4()
