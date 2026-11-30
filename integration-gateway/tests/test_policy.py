@@ -119,3 +119,56 @@ def test_unknown_classification_external_blocked():
         "classification_unknown_external_transfer"
         in result["reasons"]
     )
+
+
+def test_external_http_normalization_cannot_bypass_policy():
+    destinations = (
+        " http://approved.example/api",
+        "HTTP://approved.example/api",
+        chr(10) + "http://approved.example/api",
+        chr(9) + "http://approved.example/api",
+    )
+
+    for destination in destinations:
+        result = policy.evaluate_transfer(
+            destination,
+            "approved_external",
+            "internal",
+            {"highest_sensitivity": None},
+        )
+
+        assert result["allowed"] is False
+        assert result["decision"] == "block"
+        assert (
+            "unencrypted_external_destination"
+            in result["reasons"]
+        )
+
+
+def test_invalid_external_protocol_is_blocked():
+    for destination in (
+        "ftp://approved.example/api",
+        "https:///missing-host",
+        "https://[invalid",
+    ):
+        result = policy.evaluate_transfer(
+            destination,
+            "approved_external",
+            "public",
+            {"highest_sensitivity": None},
+        )
+
+        assert result["allowed"] is False
+        assert result["decision"] == "block"
+        assert "invalid_external_destination" in result["reasons"]
+
+
+def test_valid_uppercase_https_remains_allowed():
+    result = policy.evaluate_transfer(
+        "HTTPS://approved.example/api",
+        "approved_external",
+        "internal",
+        {"highest_sensitivity": None},
+    )
+
+    assert result["allowed"] is True

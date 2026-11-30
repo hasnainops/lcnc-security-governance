@@ -515,20 +515,23 @@ def _send_pinned_request(
 
     hostname = parsed.hostname.lower().rstrip(".")
 
+    if parsed.scheme != "https":
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "decision": "block",
+                "reason": "unencrypted_external_destination",
+            },
+        )
+
     port = parsed.port
 
     if port is None:
-        port = 443 if parsed.scheme == "https" else 80
+        port = 443
 
     pinned_ip = addresses[0]
 
-    connection_type = (
-        _PinnedHTTPSConnection
-        if parsed.scheme == "https"
-        else _PinnedHTTPConnection
-    )
-
-    connection = connection_type(
+    connection = _PinnedHTTPSConnection(
         hostname,
         port,
         pinned_ip=pinned_ip,

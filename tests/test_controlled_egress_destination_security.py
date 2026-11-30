@@ -130,3 +130,57 @@ def test_caller_cannot_supply_destination_trust():
     assert len(errors) == 1
     assert errors[0]["type"] == "extra_forbidden"
     assert errors[0]["loc"] == ("destination_trust",)
+
+
+@pytest.mark.parametrize(
+    "destination",
+    [
+        "http://approved.example/receive",
+        "HTTP://approved.example/receive",
+        " http://approved.example/receive",
+        chr(10) + "http://approved.example/receive",
+    ],
+)
+def test_pinned_executor_requires_https(
+    monkeypatch, destination
+):
+    monkeypatch.setenv(
+        "CONTROLLED_EGRESS_APPROVED_HOSTS",
+        "approved.example",
+    )
+
+    monkeypatch.setattr(
+        integration.socket,
+        "getaddrinfo",
+        lambda *args, **kwargs: _addr("93.184.216.34"),
+    )
+
+    def unexpected_connection(*args, **kwargs):
+        pytest.fail("Outbound connection must not be constructed")
+
+    monkeypatch.setattr(
+        integration,
+        "_PinnedHTTPConnection",
+        unexpected_connection,
+    )
+
+    monkeypatch.setattr(
+        integration,
+        "_PinnedHTTPSConnection",
+        unexpected_connection,
+    )
+
+    with pytest.raises(HTTPException) as exc:
+        integration._send_pinned_request(
+            method="POST",
+            url=destination,
+            content="synthetic test",
+            timeout=15.0,
+        )
+
+    assert exc.value.status_code == 403
+    assert exc.value.detail["decision"] == "block"
+    assert (
+        exc.value.detail["reason"]
+        == "unencrypted_external_destination"
+    )
