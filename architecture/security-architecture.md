@@ -285,7 +285,7 @@ MFA or universal authenticated service-to-service communication.
 The local development configuration and any remaining
 administrative or static fallback paths require separate review.
 
-Detailed identity and credential architecture follows in Step 190G.
+See identity-access-architecture.md for the detailed identity controls.
 
 ## 7. Confidentiality and controlled information movement
 
@@ -337,6 +337,10 @@ governance decision persistence.
 
 Training completion is authenticated self-attestation.
 
+Current-owner authentication and application-wide training
+readiness are separate checks. Ownership-change readiness
+remains an unresolved implementation assurance concern.
+
 Evidence digests, database constraints and lifecycle events
 do not independently guarantee non-repudiation, immutability
 or cryptographic tamper resistance.
@@ -346,6 +350,9 @@ dependent historical evidence.
 
 The controlled-egress receipt inconsistency is tracked
 as TM-21 in threat-model.md.
+
+A failed receipt does not undo external execution.
+A rejected destination does not establish successful delivery.
 
 ## 9. Network and transport security
 

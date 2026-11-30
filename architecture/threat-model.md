@@ -129,7 +129,7 @@ this architecture-level threat register.
 | TM-04 | Mandatory OPA policy; deterministic outcome; approval routing and applicable review gates | Step 189D; LO3 | Manual entry points do not inherit every automatic safeguard | SCOPED |
 | TM-05 | Version-controlled policies; read-only runtime policy mount; applicable tests | Step 189D/G | Repository and host administrators remain privileged | SCOPED |
 | TM-06 | Deterministic scoring; versioned assessment evidence; tests | Step 189D | Compromised inputs or source can alter risk interpretation | PARTIAL |
-| TM-07 | Versioned artifacts; feature contracts; advisory authority; scoped synthetic validation | Step 189C; LO1 | Production accuracy and privileged artifact integrity not established | PARTIAL |
+| TM-07 | Versioned artifacts; feature contracts; advisory authority; scoped synthetic validation | Step 189C; LO1 | Privileged artifact manipulation remains possible; ordinary prediction errors are a separate model-quality limitation | PARTIAL |
 | TM-08 | Invalidation; current observations; decision fingerprint; scoped release binding | Step 189D; LO2 | Discovery visibility and stock publication TOCTOU limitations | SCOPED |
 | TM-09 | Export authorization; JIT; OPA; DLP; Gateway verdict; API-owned controlled execution | Step 189E; LO4 | Other outbound paths are not universally mediated | SCOPED |
 | TM-10 | Configured Appsmith enumeration and normalized enterprise ingestion | Step 189C; ARC-F21 | Unconnected sources and applications remain outside coverage | PARTIAL |
@@ -140,19 +140,19 @@ this architecture-level threat register.
 | TM-15 | Scoped DB roles; historical tables; constraints and lifecycle records | Step 189I | No immutable ledger; cascade deletion and privileged access remain | PARTIAL |
 | TM-16 | Loopback interfaces and scoped deployment exposure | Step 189A/I | No universal monitoring identity or production segmentation | PARTIAL |
 | TM-17 | Action/application/subject/TTL checks; reviewer authority; OPA; expiry and revoke | Step 189F; LO4 | Enterprise PAM and complete separation-of-duty assurance absent | SCOPED |
-| TM-18 | Current request validation; applicable verified reviewer; locking; escalation and event persistence | Step 189D/F; LO3 | Business identity and cryptographic non-repudiation limitations | SCOPED |
+| TM-18 | Current request validation; applicable verified reviewer; locking; escalation and event persistence | Step 189D/F; LO3 | Business identity and non-repudiation remain limited; locking and reviewer checks are operation-specific | SCOPED |
 | TM-19 | Workload-specific policy; short-lived credentials; scoped DB grants; revocation evidence | Step 189F; LO5 | Development Vault and local credential/transport limitations | SCOPED |
-| TM-20 | Scoped owner authentication; assignments; completion transaction; approval gate | Step 189H; LO6 | Self-attestation is not verified mastery; lifecycle limitations remain | SCOPED |
+| TM-20 | Scoped owner authentication; assignments; completion transaction; approval gate | Step 189H; LO6 | Self-attestation is not verified mastery; completed assignments may retain a former owner and require current-owner readiness validation | SCOPED |
 | TM-21 | Final destination rejection prevents send; receipt update is attempted | Step 190E.3 source reconciliation | Potential receipt constraint failure and incomplete audit evidence | OPEN |
 | TM-22 | Scoped release binding and preflight; separate native digest guard acceptance | Step 189D; LO2 | Operational stock runtime does not establish atomic native release commitment | PARTIAL |
-| TM-23 | Application-scoped digest verification; current owner, expiry and revocation checks | Step 189H; LO6 | Bearer possession, browser handling and operator issuance remain trusted | SCOPED |
+| TM-23 | Application-scoped digest verification; current owner, expiry and revocation checks | Step 189H; LO6 | Bearer possession, browser handling and operator issuance remain trusted; ownership changes during protected reads require validation | SCOPED |
 | TM-24 | Private networks and loopback exposure reduce access paths | Step 189A/F | Internal HTTP and PostgreSQL sslmode=disable; no universal mTLS | PARTIAL |
 | TM-25 | Host-local administration; protected runtime files; no Docker socket required by API status function | Step 189A/I | Trusted host administrator can modify runtime, files and evidence | PARTIAL |
 | TM-26 | Snapshot schema and freshness checks; separate functional probes | Step 189I | Health is not complete functionality; snapshot producer and host remain trusted | SCOPED |
 | TM-27 | Two local API replicas; health-aware Caddy routing; restart configuration | Step 189A/I | No multi-host HA; full restore and disaster recovery not established | PARTIAL |
 | TM-28 | Accepted local image reconciliation; pinned applicable local references | ARC-I31/I32 evidence | Local reference mismatch mitigated; portable provenance and six outstanding upgrades remain open | PARTIAL |
 | TM-29 | Ingestion validation; persisted source evidence; advisory assessment | Step 189C | Schema validation is not authenticated proof of every source claim | PARTIAL |
-| TM-30 | Unique grant per request; scoped validity and policy checks | Step 189F/I | Complete concurrency and separation-of-duty guarantees not established | PARTIAL |
+| TM-30 | Unique grant per request; scoped validity and policy checks | Step 189F/I | Concurrent decisions and reviewer self-approval require targeted validation; complete separation of duties is not established | PARTIAL |
 
 ### Evidence coverage interpretation
 
@@ -439,6 +439,25 @@ Other scoped and partial threats retain their residual risks.
 
 Existing assurance findings are not closed or renumbered
 by this threat register.
+
+### Additional targeted assurance requirements
+
+TM-20: Verify that a change of application owner cannot
+reuse a former owner's completed assignment to satisfy
+the new owner's required-training gate.
+
+TM-23: Verify that protected owner operations remain
+correct when ownership changes.
+
+TM-30: Verify concurrent privilege decisions, conflicting
+lifecycle transitions and applicable reviewer separation
+of duties.
+
+These are unresolved assurance concerns, not confirmed
+successful bypasses. Investigate them in Step 192 and
+remediate confirmed mandatory defects in Step 193.
+
+Historical SCOPED coverage does not close these concerns.
 
 ## 14. Learning-objective traceability
 
