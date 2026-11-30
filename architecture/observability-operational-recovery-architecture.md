@@ -140,38 +140,74 @@ security effectiveness or disaster recoverability.
 ## 3. OP-02 - Prometheus and Grafana metrics architecture
 
 ```mermaid
+%%{init: {"flowchart": {"nodeSpacing": 70, "rankSpacing": 100}}}%%
 flowchart LR
 
-    A["CMP-05 API A metrics"]
-    B["CMP-11 API B metrics"]
-    GW["CMP-17 Gateway metrics"]
-    OPA["CMP-06 OPA metrics"]
+    subgraph TARGETS["Prometheus scrape targets"]
 
-    P["CMP-08 Prometheus scraper"]
-    TSDB[("Prometheus internal TSDB")]
-    QUERY["Prometheus query interface"]
+        A["CMP-05 API A metrics"]
+        B["CMP-11 API B metrics"]
+        GW["CMP-17 Gateway metrics"]
+        OPA["CMP-06 OPA metrics"]
+        SELF["CMP-08 own metrics endpoint"]
+
+    end
+
+    subgraph PROM["CMP-08 Prometheus"]
+
+        P["Metrics scraper"]
+        TSDB[("Internal time-series database")]
+        QUERY["Prometheus query interface"]
+
+    end
+
     G["CMP-19 Grafana"]
     USER["Operational dashboard viewer"]
 
-    P -->|"GET metrics"| A
-    P -->|"GET metrics"| B
-    P -->|"GET metrics"| GW
-    P -->|"GET metrics"| OPA
+    P <-->|"GET metrics / response"| A
+    P <-->|"GET metrics / response"| B
+    P <-->|"GET metrics / response"| GW
+    P <-->|"GET metrics / response"| OPA
 
-    P -->|"Self metrics"| P
+    P <-->|"Self scrape / response"| SELF
 
-    A -.->|"Metrics response"| P
-    B -.->|"Metrics response"| P
-    GW -.->|"Metrics response"| P
-    OPA -.->|"Metrics response"| P
+    P -->|"Store samples"| TSDB
 
-    P --> TSDB
-    QUERY --> TSDB
+    QUERY -->|"Read stored samples"| TSDB
 
-    G -->|"PromQL query"| QUERY
-    QUERY -->|"Query response"| G
-    USER --> G
+    G <-->|"PromQL query / response"| QUERY
+
+    USER -->|"View dashboards"| G
+
+    classDef monitoring fill:#e0f2fe,stroke:#0369a1,color:#0c4a6e
+    class P,QUERY,G monitoring
+
+    classDef storage fill:#cffafe,stroke:#0891b2,color:#164e63
+    class TSDB storage
+
+    classDef target fill:#f8fafc,stroke:#64748b,color:#1e293b
+    class A,B,GW,OPA,SELF target
+
+    style TARGETS fill:#f8fafc,stroke:#cbd5e1
+    style PROM fill:#f0f9ff,stroke:#7dd3fc
 ```
+
+The bidirectional connections represent paired scrape
+requests and metrics responses.
+
+Prometheus initiates the scrape operations.
+
+The own-metrics endpoint belongs to CMP-08 and is not
+an additional deployed service.
+
+The scrape-target grouping is a logical representation,
+not a separate physical deployment boundary.
+
+Grafana initiates PromQL queries and receives corresponding
+responses.
+
+The existing Integration Gateway dashboard-filter
+discrepancy remains open for implementation remediation.
 
 ### Configured Prometheus target inventory
 

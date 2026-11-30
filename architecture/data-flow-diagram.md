@@ -45,46 +45,85 @@ The network architecture defines their actual communication paths.
 ## 3. DF-00 - Context-level data-flow diagram
 
 ```mermaid
+%%{init: {"flowchart": {"nodeSpacing": 100, "rankSpacing": 180}}}%%
 flowchart LR
 
-    DEV["Citizen Developer"]
-    OWNER["Application / Business Owner"]
-    REVIEW["Authorized Reviewer"]
-    EXEC["Executive / Risk Stakeholder"]
-    OPERATOR["Platform Operator"]
-    SOURCE["Normalized Enterprise Event Source"]
-    CALLER["Scoped Operation Caller"]
-    RECEIVER["Approved External Receiver"]
+    subgraph INPUTS["Incoming data - external entities"]
+        direction TB
+
+        DEV_IN["Citizen Developer"]
+        OWNER_IN["Application / Business Owner"]
+        REVIEW_IN["Authorized Reviewer"]
+        EXEC_IN["Executive / Risk Stakeholder"]
+        OPERATOR_IN["Platform Operator"]
+        SOURCE_IN["Normalized Enterprise Event Source"]
+        CALLER_IN["Scoped Operation Caller"]
+        RECEIVER_IN["Approved External Receiver"]
+    end
 
     SYSTEM(["P0 - LCNC Security Governance MVP"])
 
-    DEV -->|"Application creation and modification"| SYSTEM
-    SYSTEM -->|"Application responses and applicable guidance"| DEV
+    subgraph OUTPUTS["Outgoing data - same external entities"]
+        direction TB
 
-    OWNER -->|"Owner context and training attestation"| SYSTEM
-    SYSTEM -->|"Assignments and completion status"| OWNER
+        DEV_OUT["Citizen Developer"]
+        OWNER_OUT["Application / Business Owner"]
+        REVIEW_OUT["Authorized Reviewer"]
+        EXEC_OUT["Executive / Risk Stakeholder"]
+        OPERATOR_OUT["Platform Operator"]
+        SOURCE_OUT["Normalized Enterprise Event Source"]
+        CALLER_OUT["Scoped Operation Caller"]
+        RECEIVER_OUT["Approved External Receiver"]
+    end
 
-    REVIEW -->|"Review and privilege decisions"| SYSTEM
-    SYSTEM -->|"Risk evidence and pending requests"| REVIEW
+    DEV_IN -->|"Application creation and modification"| SYSTEM
+    SYSTEM -->|"Application responses and applicable guidance"| DEV_OUT
 
-    EXEC -->|"Governance evidence queries"| SYSTEM
-    SYSTEM -->|"Executive summaries and risk visibility"| EXEC
+    OWNER_IN -->|"Owner context and training attestation"| SYSTEM
+    SYSTEM -->|"Assignments and completion status"| OWNER_OUT
 
-    OPERATOR -->|"Configuration and maintenance inputs"| SYSTEM
-    SYSTEM -->|"Operational and validation evidence"| OPERATOR
+    REVIEW_IN -->|"Review and privilege decisions"| SYSTEM
+    SYSTEM -->|"Risk evidence and pending requests"| REVIEW_OUT
 
-    SOURCE -->|"Normalized discovery events"| SYSTEM
-    SYSTEM -->|"Ingestion and assessment status"| SOURCE
+    EXEC_IN -->|"Governance evidence queries"| SYSTEM
+    SYSTEM -->|"Executive summaries and risk visibility"| EXEC_OUT
 
-    CALLER -->|"Operation requests and applicable credentials"| SYSTEM
-    SYSTEM -->|"Authorization and execution status"| CALLER
+    OPERATOR_IN -->|"Configuration and maintenance inputs"| SYSTEM
+    SYSTEM -->|"Operational and validation evidence"| OPERATOR_OUT
 
-    SYSTEM -->|"Authorized scoped HTTPS payload"| RECEIVER
-    RECEIVER -->|"Upstream response"| SYSTEM
+    SOURCE_IN -->|"Normalized discovery events"| SYSTEM
+    SYSTEM -->|"Ingestion and assessment status"| SOURCE_OUT
+
+    CALLER_IN -->|"Operation requests and applicable credentials"| SYSTEM
+    SYSTEM -->|"Authorization and execution status"| CALLER_OUT
+
+    RECEIVER_IN -->|"Upstream response"| SYSTEM
+    SYSTEM -->|"Authorized scoped HTTPS payload"| RECEIVER_OUT
 
     classDef process fill:#e0f2fe,stroke:#0369a1,color:#0c4a6e
     class SYSTEM process
+
+    classDef entity fill:#f8fafc,stroke:#64748b,color:#1e293b
+
+    class DEV_IN,OWNER_IN,REVIEW_IN,EXEC_IN,OPERATOR_IN,SOURCE_IN,CALLER_IN,RECEIVER_IN entity
+    class DEV_OUT,OWNER_OUT,REVIEW_OUT,EXEC_OUT,OPERATOR_OUT,SOURCE_OUT,CALLER_OUT,RECEIVER_OUT entity
+
+    style INPUTS fill:#f8fafc,stroke:#cbd5e1
+    style OUTPUTS fill:#f8fafc,stroke:#cbd5e1
 ```
+
+The incoming and outgoing groups repeat the same eight
+external entities for visual clarity.
+
+They do not represent sixteen distinct external entities.
+There is one logical P0 system.
+
+Application creation and modification describes the
+external interaction category, not unconditional permission
+to perform either operation.
+
+Identified auto-publishing creation and clone routes remain
+blocked by the current publication guard.
 
 The context boundary includes the local Appsmith runtime,
 Governance Portal, governance services, PostgreSQL, Vault
