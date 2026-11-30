@@ -243,3 +243,57 @@ existing architecture artifact is changed by this register.
 - Portable image packaging remains outstanding.
 - Explicit Compose file selections require reconciliation.
 - Existing ARC-F21 and ARC-I31/I32 dispositions preserved.
+
+## Step 191H - Architecture gap dispositions
+
+Reviewed checkpoint: `5b0dd9d8c15a7454467183e0a6f786a27f5c5b83`.
+
+The original OPEN rows preserve the historical inventory.
+The following table records their subsequent dispositions.
+
+ADDRESSED refers to the architecture documentation gap,
+not closure of an underlying implementation defect.
+
+| Gap | Disposition | Evidence basis | Result |
+|---|---|---|---|
+| AG-01 | ADDRESSED | 190E, 190L, 191G | Scoped publication preflight and separate native release acceptance are represented. |
+| AG-02 | ADDRESSED | 190E, 190I, 190L | Freshness, release binding, policy and required training conditions are documented. |
+| AG-03 | ADDRESSED | 190L.3 | Demonstration sequence includes approval conditions and separate acceptance fixtures. |
+| AG-04 | ADDRESSED | 191C.5, 191E.4 | Controlled execution, destination validation, external receiver and receipt boundaries are represented. |
+| AG-05 | ADDRESSED | 191D.2, 191E.1, 191E.2 | Four direct database clients and separate Vault credential-management responsibilities are documented. |
+| AG-06 | ADDRESSED | 191E.1 | Twenty services, three networks, twenty-three memberships and twelve host bindings reconciled. |
+| AG-07 | ADDRESSED | 190I, 191F.2, 191G.2 | Authenticated completion, assignments, scores, achievements and approval readiness are represented. |
+| AG-08 | ADDRESSED | 190J, 191C.3, 191D.2 | Metrics, status collection and functional probes have distinct documented responsibilities. |
+| AG-09 | ADDRESSED | 190G, 191F.2 | Workload identity, owner credentials, reviewer authority and JIT limitations are distinguished. |
+| AG-10 | ADDRESSED | 190F, 191F.1 | Current STRIDE model contains eleven defined trust boundaries and thirty mapped threats. |
+| AG-11 | ADDRESSED | 190L.3, 191G.2 | Implemented unified capabilities are distinguished from historical CR-001 planned functionality. |
+| AG-12 | ADDRESSED | 190K.3, 191E.1 | Actual local deployment is separated from proposed cloud, on-premises and hybrid alternatives. |
+| AG-13 | ADDRESSED | 191E.3, 191E.4 | Five DFDs cover context, discovery, governance, controlled egress and enablement. |
+| AG-14 | ADDRESSED | 191B, 191C | Isolated Mermaid rendering tooling established; 64 Mermaid sources rendered and reviewed. |
+| AG-15 | FINAL REVIEW PENDING | 191D, 191E, 191F; final AC-01 review pending | All 43 registered relationships mapped. Final cross-view semantic consistency remains subject to architecture acceptance. |
+
+Fourteen historical architecture gaps are addressed.
+AG-15 retains final cross-view acceptance under AC-01.
+
+### Outstanding implementation assurance
+
+- LO1 guarded creation and discovery reconciliation
+- LO2 scoped versus wider publication acceptance
+- TM-20 current-owner training readiness
+- TM-21 controlled-egress receipt integrity
+- TM-23 ownership-change timing
+- TM-30 privilege concurrency and separation of duties
+- Training and approval lifecycle evidence
+- Worker failure visibility and operational recovery
+- Grafana monitoring coverage and workflow timing
+- Dependency integrity and current vulnerability assessment
+- Outstanding image upgrades and portable image provenance
+- Isolated backup restoration and scoped failover
+
+Existing detailed remediation registers remain authoritative.
+This list does not replace or reduce their requirements.
+
+Steps 192 and 193 must assess and remediate applicable
+mandatory MVP defects before Step 194.
+
+No implementation defect is closed by this disposition.
