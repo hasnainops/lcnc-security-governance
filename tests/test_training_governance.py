@@ -417,7 +417,7 @@ def test_assign_required_training_creates_new_assignment(
     monkeypatch.setattr(
         training,
         "build_guidance",
-        lambda application_id: guidance,
+        lambda application_id, **kwargs: guidance,
     )
 
     assignment_id = uuid4()
@@ -466,7 +466,7 @@ def test_assign_required_training_creates_new_assignment(
     monkeypatch.setattr(
         training,
         "get_training_assignments",
-        lambda application_id: {
+        lambda application_id, **kwargs: {
             "application_id": application_id,
             "application_name": (
                 "Training Demo"

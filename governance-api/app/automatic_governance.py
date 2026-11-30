@@ -10,7 +10,10 @@ from psycopg.types.json import Jsonb
 from .database import get_connection
 from .assessment import assess_and_persist
 from .policy import evaluate_and_persist
-from .workflow import determine_guarded_outcome
+from .workflow import (
+    determine_guarded_outcome,
+    reconcile_training_in_transaction,
+)
 from .approval_automation import route_governance_approval
 from .training import assign_required_training
 
@@ -162,21 +165,35 @@ def evaluate_governance_if_needed(application_id, *, manual_response=False):
             governance_outcome=%s, governance_decided_at=%s WHERE id=%s''',
             (outcome['status'], outcome['outcome'], decided_at, application_id))
 
-    # Commit first: the approval service uses another connection. Retry even when
-    # decision is reused, so downstream outages do not strand a decision.
-    try:
-        training = assign_required_training(application_id)
-    except Exception:
-        training = {'status': 'assignment_error'}
-    if training.get('status') == 'assignment_error':
-        # Do not expose an approvable request when required training could not
-        # be established. The next cycle reuses the decision and retries.
-        with get_connection() as connection:
-            connection.execute("""UPDATE applications SET governance_status='stale'
-                WHERE id=%s AND governance_decided_at=%s""", (application_id, decided_at))
-        routing = {'status': 'pending', 'reason': 'training_assignment_failed'}
-    else:
+        training, training_ready = reconcile_training_in_transaction(
+            connection,
+            application_id,
+            assign_required_training,
+        )
+
+        pending_reason = "training_assignment_failed"
+
+        if training_ready and (
+            datetime.now(timezone.utc) - source["observed_at"]
+            > timedelta(minutes=3)
+        ):
+            connection.execute(
+                "UPDATE applications SET governance_status='stale' "
+                "WHERE id=%s",
+                (application_id,),
+            )
+            training_ready = False
+            pending_reason = "fresh_observation_required"
+
+    if training_ready:
         routing = route_governance_approval(application_id)
+    else:
+        routing = {
+            "status": "pending",
+            "reason": pending_reason,
+        }
+        outcome = {**outcome, "status": "stale"}
+
     if manual_response:
         return {
             "application_id": application_id,

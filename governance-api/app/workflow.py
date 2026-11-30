@@ -145,6 +145,33 @@ def determine_guarded_outcome(assessment, policy, application, source=None):
     return outcome
 
 
+def reconcile_training_in_transaction(
+    connection, application_id, assign
+):
+    try:
+        with connection.transaction():
+            result = assign(
+                application_id,
+                connection=connection,
+            )
+
+            if (
+                not isinstance(result, dict)
+                or result.get("status") != "evaluated"
+            ):
+                raise ValueError("Training reconciliation incomplete")
+
+    except Exception:
+        connection.execute(
+            "UPDATE applications SET governance_status = 'stale', "
+            "updated_at = NOW() WHERE id = %s",
+            (application_id,),
+        )
+        return {"status": "assignment_error"}, False
+
+    return result, True
+
+
 def run_governance_workflow(application_id: UUID):
     started_at = perf_counter()
 
@@ -243,35 +270,20 @@ def run_governance_workflow(application_id: UUID):
                 ),
             )
 
+            training_automation, training_ready = (
+                reconcile_training_in_transaction(
+                    connection,
+                    application_id,
+                    assign_required_training,
+                )
+            )
+
         GOVERNANCE_OUTCOMES_TOTAL.labels(
             outcome=governance["outcome"],
             status=governance["status"],
         ).inc()
 
-        try:
-            training_automation = assign_required_training(
-                application_id
-            )
-        except Exception:
-            training_automation = {
-                "status": "assignment_error",
-            }
-
-        if (
-            not isinstance(training_automation, dict)
-            or training_automation.get("status") != "evaluated"
-        ):
-            # Never route approval when required training could
-            # not be established.
-            with get_connection() as connection:
-                connection.execute(
-                    "UPDATE applications "
-                    "SET governance_status = 'stale', "
-                    "updated_at = NOW() "
-                    "WHERE id = %s",
-                    (application_id,),
-                )
-
+        if not training_ready:
             approval_automation = {
                 "status": "pending",
                 "reason": "training_assignment_failed",
@@ -299,7 +311,10 @@ def run_governance_workflow(application_id: UUID):
             "governance": {
                 "decision_id": decision["id"],
                 "outcome": decision["outcome"],
-                "status": decision["status"],
+                "status": (
+                    decision["status"]
+                    if training_ready else "stale"
+                ),
                 "required_role": decision["required_role"],
                 "reasons": decision["reasons"],
                 "created_at": decision["created_at"],

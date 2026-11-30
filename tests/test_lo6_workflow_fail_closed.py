@@ -1,247 +1,141 @@
-"""LO6.1 regression tests for actual governance routing logic."""
+"""Regression tests for transactional training and routing."""
 
 import ast
-import copy
+from contextlib import contextmanager
 from pathlib import Path
 from uuid import uuid4
 
 import pytest
 
+ROOT = Path(__file__).resolve().parents[1]
 
-APPLICATION_ID = uuid4()
-
-WORKFLOW_PATH = (
-    Path(__file__).resolve().parents[1]
-    / "governance-api"
-    / "app"
-    / "workflow.py"
+tree = ast.parse(
+    (ROOT / "governance-api/app/workflow.py").read_text()
 )
 
+helper = next(
+    n for n in tree.body
+    if isinstance(n, ast.FunctionDef)
+    and n.name == "reconcile_training_in_transaction"
+)
 
-def load_production_gate():
-    """Compile the actual assignment/routing AST block."""
+workflow = next(
+    n for n in tree.body
+    if isinstance(n, ast.FunctionDef)
+    and n.name == "run_governance_workflow"
+)
 
-    source = WORKFLOW_PATH.read_text()
-    tree = ast.parse(source, filename=str(WORKFLOW_PATH))
+routing = next(
+    n for n in ast.walk(workflow)
+    if isinstance(n, ast.If)
+    and ast.unparse(n.test) == "not training_ready"
+)
 
-    functions = [
-        node for node in tree.body
-        if isinstance(node, ast.FunctionDef)
-        and node.name == "run_governance_workflow"
-    ]
+namespace = {}
 
-    assert len(functions) == 1
-    function = functions[0]
+exec(
+    compile(
+        ast.Module(body=[helper], type_ignores=[]),
+        "<production helper>", "exec"
+    ),
+    namespace,
+)
 
-    matches = []
+reconcile = namespace["reconcile_training_in_transaction"]
 
-    for parent in ast.walk(function):
-        statements = getattr(parent, "body", None)
-
-        if not isinstance(statements, list):
-            continue
-
-        for index in range(len(statements) - 1):
-            first = statements[index]
-            second = statements[index + 1]
-
-            if not (
-                isinstance(first, ast.Try)
-                and isinstance(second, ast.If)
-            ):
-                continue
-
-            def has_call(node, name):
-                return any(
-                    isinstance(child, ast.Call)
-                    and isinstance(child.func, ast.Name)
-                    and child.func.id == name
-                    for child in ast.walk(node)
-                )
-
-            if (
-                has_call(first, "assign_required_training")
-                and has_call(second, "route_governance_approval")
-            ):
-                matches.append((first, second))
-
-    assert len(matches) == 1, (
-        "Expected exactly one training/approval gate."
-    )
-
-    training, gate = matches[0]
-
-    assert training.lineno < gate.lineno
-
-    module = ast.Module(
-        body=[
-            copy.deepcopy(training),
-            copy.deepcopy(gate),
-        ],
-        type_ignores=[],
-    )
-
-    ast.fix_missing_locations(module)
-
-    return compile(
-        module,
-        str(WORKFLOW_PATH),
-        "exec",
-    )
-
-
-GATE_CODE = load_production_gate()
-
-
-def execute_gate(
-    result=None,
-    assignment_error=False,
-    database_error=False,
-):
-    events = []
-    statements = []
-
-    class FakeConnection:
-        def __enter__(self):
-            return self
-
-        def __exit__(self, exc_type, exc, traceback):
-            return False
-
-        def execute(self, sql, values):
-            events.append("mark_stale")
-            statements.append(sql)
-
-            assert values == (APPLICATION_ID,)
-            assert "UPDATE applications" in sql
-            assert "governance_status = 'stale'" in sql
-
-    def assign(application_id):
-        assert application_id == APPLICATION_ID
-        events.append("assign")
-
-        if assignment_error:
-            raise RuntimeError("Simulated training outage")
-
-        return result
-
-    def route(application_id):
-        assert application_id == APPLICATION_ID
-        events.append("route")
-        return {"status": "routed"}
-
-    def connection():
-        events.append("get_connection")
-
-        if database_error:
-            raise RuntimeError("Simulated database outage")
-
-        return FakeConnection()
-
-    namespace = {
-        "application_id": APPLICATION_ID,
-        "assign_required_training": assign,
-        "route_governance_approval": route,
-        "get_connection": connection,
-    }
-
-    exec(GATE_CODE, namespace)
-
-    return namespace, events, statements
-
-
-def test_successful_assignment_routes_only_after_assignment():
-    state, events, statements = execute_gate(
-        result={"status": "evaluated"}
-    )
-
-    assert events == ["assign", "route"]
-    assert statements == []
-
-    assert state["approval_automation"] == {
-        "status": "routed"
-    }
+route_code = compile(
+    ast.Module(body=[routing], type_ignores=[]),
+    "<production routing gate>", "exec"
+)
 
 
 @pytest.mark.parametrize(
-    "result",
+    "result,raises,success",
     [
-        None,
-        {},
-        {"status": "assignment_error"},
-        {"status": "checked"},
+        ({"status": "evaluated"}, False, True),
+        (None, False, False),
+        ({}, False, False),
+        ({"status": "assignment_error"}, False, False),
+        ({"status": "checked"}, False, False),
+        (None, True, False),
     ],
 )
-def test_non_successful_assignment_never_routes(result):
-    state, events, statements = execute_gate(
-        result=result
-    )
+def test_transaction_and_routing_gate(result, raises, success):
 
-    assert events == [
-        "assign",
-        "get_connection",
-        "mark_stale",
-    ]
-
-    assert len(statements) == 1
-
-    assert state["approval_automation"] == {
-        "status": "pending",
-        "reason": "training_assignment_failed",
-    }
-
-
-def test_training_exception_never_routes():
-    state, events, statements = execute_gate(
-        assignment_error=True
-    )
-
-    assert events == [
-        "assign",
-        "get_connection",
-        "mark_stale",
-    ]
-
-    assert len(statements) == 1
-
-    assert state["training_automation"] == {
-        "status": "assignment_error"
-    }
-
-    assert state["approval_automation"]["status"] == "pending"
-
-
-def test_stale_state_database_failure_cannot_route():
-    # If even the fail-closed state update fails,
-    # approval routing must still not occur.
     events = []
+    app = uuid4()
 
-    class DatabaseUnavailable(Exception):
-        pass
+    class Connection:
 
-    def assign(_):
+        @contextmanager
+        def transaction(self):
+            events.append("savepoint")
+            try:
+                yield
+            except Exception:
+                events.append("rollback")
+                raise
+            else:
+                events.append("release")
+
+        def execute(self, query, params):
+            assert "governance_status = 'stale'" in query
+            assert params == (app,)
+            events.append("stale")
+
+    db = Connection()
+
+    def assign(application_id, *, connection):
+        assert application_id == app
+        assert connection is db
         events.append("assign")
-        raise RuntimeError("Training unavailable")
+        if raises:
+            raise RuntimeError("Synthetic failure")
+        return result
 
-    def route(_):
+    response, ready = reconcile(db, app, assign)
+
+    assert ready is success
+
+    def route(application_id):
+        assert application_id == app
         events.append("route")
-        raise AssertionError("Must never route approval")
+        return {"status": "routed"}
 
-    def connection():
-        events.append("database_failure")
-        raise DatabaseUnavailable()
-
-    namespace = {
-        "application_id": APPLICATION_ID,
-        "assign_required_training": assign,
+    state = {
+        "training_ready": ready,
+        "application_id": app,
         "route_governance_approval": route,
-        "get_connection": connection,
     }
 
-    with pytest.raises(DatabaseUnavailable):
-        exec(GATE_CODE, namespace)
+    exec(route_code, state)
 
-    assert events == [
-        "assign",
-        "database_failure",
-    ]
+    if success:
+        assert response == result
+        assert events == [
+            "savepoint", "assign", "release", "route"
+        ]
+    else:
+        assert response == {"status": "assignment_error"}
+        assert events == [
+            "savepoint", "assign", "rollback", "stale"
+        ]
+        assert state["approval_automation"]["status"] == "pending"
+
+
+def test_stale_state_failure_propagates():
+
+    class Connection:
+
+        @contextmanager
+        def transaction(self):
+            yield
+
+        def execute(self, query, params):
+            raise RuntimeError("Synthetic database failure")
+
+    def assign(*args, **kwargs):
+        raise ValueError("Synthetic training failure")
+
+    with pytest.raises(RuntimeError, match="database failure"):
+        reconcile(Connection(), uuid4(), assign)

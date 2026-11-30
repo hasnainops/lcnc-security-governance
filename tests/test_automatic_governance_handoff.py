@@ -97,7 +97,7 @@ def prepare(scenario, monkeypatch):
                               'reasons': [] if state['allow'] else ['fixture mandatory block']}}
         return httpx.Response(200, json=body, request=httpx.Request('POST', url))
     monkeypatch.setattr(httpx, 'post', post)
-    monkeypatch.setattr(module, 'assign_required_training', lambda _: {'status': 'checked'})
+    monkeypatch.setattr(module, 'assign_required_training', lambda _, **kwargs: {'status': 'evaluated'})
     # Execute the actual approval-service route function against the same database.
     source = (ROOT / 'governance-automation/app/main.py').read_text()
     tree = ast.parse(source)
@@ -489,12 +489,12 @@ def test_training_gate_still_blocks_approval(scenario, monkeypatch):
 
 def test_training_outage_prevents_routing_and_retries(scenario, monkeypatch):
     m, c, app, state, rows, ns = prepare(scenario, monkeypatch)
-    def unavailable(_): raise RuntimeError('fixture')
+    def unavailable(_, **kwargs): raise RuntimeError('fixture')
     monkeypatch.setattr(m, 'assign_required_training', unavailable)
     first = m.evaluate_governance_if_needed(app)
     assert first['approval_automation']['status'] == 'pending'
     assert not rows('approval_requests')
-    monkeypatch.setattr(m, 'assign_required_training', lambda _: {'status': 'checked'})
+    monkeypatch.setattr(m, 'assign_required_training', lambda _, **kwargs: {'status': 'evaluated'})
     result = m.evaluate_governance_if_needed(app)
     assert result['decision_id'] == first['decision_id'] and len(rows('approval_requests')) == 1
 
@@ -1020,3 +1020,175 @@ def test_aud02_manual_opa_outage_fails_closed(
         ).fetchone()
 
         assert count["n"] == 0
+
+
+def aud09_prepare(scenario, monkeypatch):
+
+    m, c, app, state, rows, ns = prepare(
+        scenario, monkeypatch
+    )
+
+    training = importlib.import_module(
+        m.__package__ + ".training"
+    )
+
+    with c() as db:
+        db.autocommit = True
+        db.execute(
+            (
+                ROOT / "database/migrations/"
+                "016_training_assignments.sql"
+            ).read_text()
+        )
+
+    def unexpected_connection():
+        pytest.fail("Training opened an independent transaction")
+
+    monkeypatch.setattr(
+        training, "get_connection", unexpected_connection
+    )
+
+    monkeypatch.setattr(
+        m, "assign_required_training",
+        training.assign_required_training,
+    )
+
+    return m, c, app, state, rows, ns, training
+
+
+@pytest.mark.parametrize("manual", [False, True])
+def test_aud09_atomic_training(
+    scenario, monkeypatch, manual
+):
+
+    from psycopg.errors import LockNotAvailable
+
+    m, c, app, state, rows, ns, training = (
+        aud09_prepare(scenario, monkeypatch)
+    )
+
+    original = training.build_guidance
+    observed = []
+
+    def verify(application_id, *, connection):
+
+        inside = connection.execute(
+            "SELECT governance_status FROM applications WHERE id=%s",
+            (app,),
+        ).fetchone()
+
+        assert inside["governance_status"] == "pending_review"
+
+        with c() as observer:
+
+            outside = observer.execute(
+                "SELECT governance_status FROM applications WHERE id=%s",
+                (app,),
+            ).fetchone()
+
+            assert outside["governance_status"] != "pending_review"
+
+            assert observer.execute(
+                "SELECT count(*) AS n FROM governance_decisions "
+                "WHERE application_id=%s",
+                (app,),
+            ).fetchone()["n"] == 0
+
+        with pytest.raises(LockNotAvailable):
+            with c() as observer:
+                observer.execute(
+                    "SELECT id FROM applications WHERE id=%s "
+                    "FOR UPDATE NOWAIT",
+                    (app,),
+                )
+
+        observed.append(True)
+
+        return original(
+            application_id, connection=connection
+        )
+
+    monkeypatch.setattr(
+        training, "build_guidance", verify
+    )
+
+    if manual:
+        workflow = importlib.import_module(
+            m.__package__ + ".workflow"
+        )
+        result = workflow.run_governance_workflow(app)
+    else:
+        result = m.evaluate_governance_if_needed(app)
+
+    assert observed == [True]
+    assert result["training_automation"]["status"] == "evaluated"
+    assert result["approval_automation"]["status"] == "routed"
+
+    with c() as db:
+
+        assigned = db.execute(
+            "SELECT * FROM training_assignments WHERE application_id=%s",
+            (app,),
+        ).fetchall()
+
+        assert assigned
+        assert len(rows("governance_decisions")) == 1
+
+
+def test_aud09_partial_failure_and_retry(
+    scenario, monkeypatch
+):
+
+    m, c, app, state, rows, ns, training = (
+        aud09_prepare(scenario, monkeypatch)
+    )
+
+    original = training.insert_training_event
+    attempted = []
+
+    def fail_event(*args, **kwargs):
+        original(*args, **kwargs)
+        attempted.append(True)
+        raise RuntimeError("Synthetic training failure")
+
+    monkeypatch.setattr(
+        training, "insert_training_event", fail_event
+    )
+
+    first = m.evaluate_governance_if_needed(app)
+
+    assert attempted == [True]
+    assert first["training_automation"]["status"] == "assignment_error"
+    assert first["approval_automation"]["status"] == "pending"
+    assert first["governance"]["status"] == "stale"
+    assert state["routes"] == 0
+    assert not rows("approval_requests")
+
+    with c() as db:
+
+        assert db.execute(
+            "SELECT governance_status FROM applications WHERE id=%s",
+            (app,),
+        ).fetchone()["governance_status"] == "stale"
+
+        assert not db.execute(
+            "SELECT id FROM training_assignments WHERE application_id=%s",
+            (app,),
+        ).fetchall()
+
+    with pytest.raises(HTTPException) as exc:
+        ns["route_application"](app)
+
+    assert exc.value.status_code == 409
+
+    monkeypatch.setattr(
+        training, "insert_training_event", original
+    )
+
+    retried = m.evaluate_governance_if_needed(app)
+
+    assert retried["decision_id"] == first["decision_id"]
+    assert retried["training_automation"]["status"] == "evaluated"
+    assert retried["approval_automation"]["status"] == "routed"
+    assert len(rows("governance_decisions")) == 1
+    assert len(rows("approval_requests")) == 1

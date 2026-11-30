@@ -1,3 +1,4 @@
+from contextlib import nullcontext
 from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid4
 
@@ -125,10 +126,15 @@ def insert_training_event(
 
 def refresh_overdue_assignments(
     application_id: UUID | None = None,
+    *,
+    connection=None,
 ):
     now = datetime.now(timezone.utc)
 
-    with get_connection() as connection:
+    borrowed = connection is not None
+
+    with (nullcontext(connection) if borrowed
+          else get_connection()) as connection:
         if application_id is None:
             overdue = connection.execute(
                 """
@@ -187,29 +193,27 @@ def refresh_overdue_assignments(
                 },
             )
 
-        connection.commit()
+        if not borrowed:
+            connection.commit()
 
     return len(overdue)
 
 
 def assign_required_training(
     application_id: UUID,
+    *,
+    connection=None,
 ):
-    guidance = build_guidance(
-        application_id
-    )
-
-    recommendations = guidance[
-        "recommended_training"
-    ]
-
     now = datetime.now(timezone.utc)
 
     default_due_at = now + timedelta(
         days=TRAINING_DUE_DAYS
     )
 
-    with get_connection() as connection:
+    borrowed = connection is not None
+
+    with (nullcontext(connection) if borrowed
+          else get_connection()) as connection:
         application = connection.execute(
             """
             SELECT
@@ -218,7 +222,7 @@ def assign_required_training(
                 owner_name,
                 owner_email
             FROM applications
-            WHERE id = %s;
+            WHERE id = %s FOR UPDATE;
             """,
             (application_id,),
         ).fetchone()
@@ -228,6 +232,13 @@ def assign_required_training(
                 status_code=404,
                 detail="Application not found",
             )
+
+        guidance = build_guidance(
+            application_id,
+            connection=connection,
+        )
+
+        recommendations = guidance["recommended_training"]
 
         subject_id = application[
             "owner_email"
@@ -496,15 +507,13 @@ def assign_required_training(
                 ),
             )
 
-        connection.commit()
+        assignments = get_training_assignments(
+            application_id,
+            connection=connection,
+        )
 
-    refresh_overdue_assignments(
-        application_id
-    )
-
-    assignments = get_training_assignments(
-        application_id
-    )
+        if not borrowed:
+            connection.commit()
 
     active_required = [
         item
@@ -544,12 +553,16 @@ def assign_required_training(
 
 def get_training_assignments(
     application_id: UUID,
+    *,
+    connection=None,
 ):
-    refresh_overdue_assignments(
-        application_id
-    )
+    with (nullcontext(connection) if connection is not None
+          else get_connection()) as connection:
 
-    with get_connection() as connection:
+        refresh_overdue_assignments(
+            application_id,
+            connection=connection,
+        )
         application = connection.execute(
             """
             SELECT id, name

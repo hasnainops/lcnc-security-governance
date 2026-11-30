@@ -104,9 +104,13 @@ def badge_for_score(score):
 
 def build_guidance(
     application_id: UUID,
+    *,
+    connection=None,
 ):
     compliance = evaluate_dynamic_compliance(
-        application_id
+        application_id,
+        **({"connection": connection}
+           if connection is not None else {}),
     )
 
     controls = compliance["controls"]
