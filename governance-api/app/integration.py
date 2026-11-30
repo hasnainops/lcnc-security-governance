@@ -352,6 +352,7 @@ def record_controlled_egress_enforcement(
 
     if outcome not in {
         "blocked_before_send",
+        "rejected_after_allow",
         "forwarded_upstream",
         "delivery_unconfirmed",
     }:
@@ -600,11 +601,11 @@ def execute_controlled_egress(
         )
 
     except HTTPException:
-        # A destination failing the final public-IP check
-        # must not be contacted.
+        # Final destination rejection is distinct from
+        # the original Gateway policy decision.
         record_controlled_egress_enforcement(
             evaluation["event_id"],
-            "blocked_before_send",
+            "rejected_after_allow",
         )
         raise
 

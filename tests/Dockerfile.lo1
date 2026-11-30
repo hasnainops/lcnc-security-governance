@@ -13,6 +13,7 @@ COPY governance-automation/app /workspace/governance-automation/app
 COPY tests/test_automatic_governance_handoff.py /workspace/tests/
 COPY tests/test_governance_automation_credentials.py /workspace/tests/
 COPY scripts/configure-governance-routing-grants.py /workspace/scripts/
+COPY tests/test_aud03_egress_receipts_postgres.py /workspace/tests/
 ENV PYTHONPATH=/workspace/discovery:/workspace/governance-api
 USER 10001
 CMD ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests"]

@@ -99,7 +99,7 @@ def test_dns_rebinding_to_private_address_is_blocked(
     assert receipts == [
         (
             "lo4-test-event",
-            "blocked_before_send",
+            "rejected_after_allow",
             None,
         )
     ]
