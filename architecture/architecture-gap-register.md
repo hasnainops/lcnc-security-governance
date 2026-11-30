@@ -297,3 +297,50 @@ Steps 192 and 193 must assess and remediate applicable
 mandatory MVP defects before Step 194.
 
 No implementation defect is closed by this disposition.
+
+## Step 191I-J - Architecture acceptance
+
+Reviewed checkpoint: `98ffcddb40ec6dc9734f2edac627626caf0151a1`.
+
+Architecture portfolio accepted within the documented MVP scope.
+
+AG-15 is addressed at the architecture documentation level.
+Detailed views remain authoritative for specific relationships.
+
+| Criterion | Accepted architecture evidence |
+|---|---|
+| AC-01 | Cross-view relationships reconciled; detailed views explain overview abstractions. |
+| AC-02 | Logical responsibilities and physical deployment distinguished. |
+| AC-03 | Component responsibilities and design choices documented. |
+| AC-04 | Five DFDs and database evidence relationships reconciled. |
+| AC-05 | Eleven trust boundaries and thirty STRIDE threats documented. |
+| AC-06 | Service, database, credential and operational dependencies documented. |
+| AC-07 | Applicable interfaces, routing, protocols and network bindings documented. |
+| AC-08 | Evaluation, authorization and execution distinguished. |
+| AC-09 | Operation-specific failure behavior and residual concerns documented. |
+| AC-10 | Advisory ML separated from deterministic policy and enforcement. |
+| AC-11 | Implementation and historical acceptance evidence mapped. |
+| AC-12 | Actual, scoped, isolated and proposed capabilities distinguished. |
+| AC-13 | All eighteen examination requirements mapped. |
+| AC-14 | Rendered technical portfolio reviewed; larger diagrams require zoom. |
+| AC-15 | Editable Mermaid sources and standalone SVG retained. |
+| AC-16 | Design trade-offs and deployment alternatives documented. |
+
+All fifteen historical architecture documentation gaps are addressed.
+All sixteen architecture criteria are accepted within documented scope.
+
+The portfolio contains 64 editable Mermaid diagrams and one standalone SVG.
+Large technical views remain zoomable reference material.
+
+Historical source hashes and acceptance records retain their original
+checkpoint provenance.
+
+Previously accepted LO work remains preserved.
+Outstanding implementation findings remain open.
+
+Step 192 is one comprehensive integrated project audit.
+Reopen previously accepted requirements only for genuine regressions,
+contradictions or newly identified implementation defects.
+
+No implementation defect is closed by architecture acceptance.
+Final MVP freeze remains conditional on mandatory functional acceptance.
