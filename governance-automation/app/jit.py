@@ -382,16 +382,15 @@ def decide_privilege_request(
     payload: PrivilegeDecision,
     authorization: str | None = Header(default=None),
 ):
-    _verified_jit_actor(authorization, payload.actor)
-
-    now = datetime.now(timezone.utc)
+    actor = _verified_jit_actor(authorization, payload.actor)
 
     with get_connection() as connection:
         request_record = connection.execute(
             """
             SELECT *
             FROM privilege_requests
-            WHERE id = %s;
+            WHERE id = %s
+            FOR UPDATE;
             """,
             (request_id,),
         ).fetchone()
@@ -411,6 +410,17 @@ def decide_privilege_request(
                 ),
             )
 
+        if (
+            payload.decision == "approve"
+            and request_record["subject_id"] == actor
+        ):
+            raise HTTPException(
+                status_code=403,
+                detail="Self-approval of privileges is prohibited.",
+            )
+
+        now = datetime.now(timezone.utc)
+
         if payload.decision == "reject":
             updated = connection.execute(
                 """
@@ -420,7 +430,7 @@ def decide_privilege_request(
                     decided_by = %s,
                     decision_reason = %s,
                     decided_at = %s
-                WHERE id = %s
+                WHERE id = %s AND status = 'pending'
                 RETURNING *;
                 """,
                 (
@@ -430,6 +440,12 @@ def decide_privilege_request(
                     request_id,
                 ),
             ).fetchone()
+
+            if updated is None:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Privilege request is no longer pending.",
+                )
 
             insert_privilege_event(
                 connection,
@@ -462,7 +478,7 @@ def decide_privilege_request(
                 decided_by = %s,
                 decision_reason = %s,
                 decided_at = %s
-            WHERE id = %s
+            WHERE id = %s AND status = 'pending'
             RETURNING *;
             """,
             (
@@ -472,6 +488,12 @@ def decide_privilege_request(
                 request_id,
             ),
         ).fetchone()
+
+        if updated is None:
+            raise HTTPException(
+                status_code=409,
+                detail="Privilege request is no longer pending.",
+            )
 
         grant_id = uuid4()
 
@@ -643,14 +665,13 @@ def revoke_privilege_grant(
 ):
     _verified_jit_actor(authorization, payload.actor)
 
-    now = datetime.now(timezone.utc)
-
     with get_connection() as connection:
         grant = connection.execute(
             """
             SELECT *
             FROM privilege_grants
-            WHERE id = %s;
+            WHERE id = %s
+            FOR UPDATE;
             """,
             (grant_id,),
         ).fetchone()
@@ -661,7 +682,12 @@ def revoke_privilege_grant(
                 detail="Privilege grant not found.",
             )
 
-        if grant["status"] != "active":
+        now = datetime.now(timezone.utc)
+
+        if (
+            grant["status"] != "active"
+            or grant["expires_at"] <= now
+        ):
             raise HTTPException(
                 status_code=409,
                 detail="Privilege grant is not active.",
@@ -676,6 +702,8 @@ def revoke_privilege_grant(
                 revoked_by = %s,
                 revocation_reason = %s
             WHERE id = %s
+              AND status = 'active'
+              AND expires_at > clock_timestamp()
             RETURNING *;
             """,
             (
@@ -685,6 +713,12 @@ def revoke_privilege_grant(
                 grant_id,
             ),
         ).fetchone()
+
+        if updated is None:
+            raise HTTPException(
+                status_code=409,
+                detail="Privilege grant is no longer active.",
+            )
 
         insert_privilege_event(
             connection,
