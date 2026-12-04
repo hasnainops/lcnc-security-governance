@@ -287,8 +287,8 @@ The historical LO2 acceptance must not be interpreted as
 simultaneous permanent passage of all seven controls
 for every application.
 
-TM-21 remains open concerning controlled-egress receipt
-integrity and must be retained in subsequent assurance.
+TM-21 is corrected in source and migration 029; final
+deployment and receipt persistence require verification.
 
 ### Assessment persistence
 
@@ -1245,7 +1245,7 @@ architecture step.
 Existing shared threat and trust-boundary identities
 are preserved.
 
-TM-21 remains open.
+TM-21 deployment verification remains outstanding.
 
 The owner-change lifecycle concern is retained
 under the applicable existing threats rather than

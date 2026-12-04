@@ -1120,9 +1120,9 @@ These are control mappings, not new threat acceptance decisions.
 The existing STRIDE threat model remains authoritative
 for coverage classifications and residual risks.
 
-TM-21 remains an open controlled-egress receipt concern.
-
-Identity verification does not resolve that concern.
+TM-21 is corrected in source and migration 029; verify final
+deployment and receipt persistence separately. Identity
+verification does not establish either outcome.
 
 ## 12. Historical assurance evidence
 

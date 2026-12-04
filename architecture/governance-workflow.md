@@ -867,10 +867,10 @@ flowchart TD
     DEST["Revalidate destination and resolved public addresses"]
     DESTOK{"Destination safeguards satisfied?"}
     STOP["Reject destination; no send"]
-    FINALRECEIPT["Attempt blocked_before_send receipt update"]
+    FINALRECEIPT["Attempt rejected_after_allow receipt update"]
     FINALOK{"Receipt update accepted?"}
     FINALDENY["Return final destination rejection"]
-    FINALFAIL["Receipt constraint or persistence failure; no send"]
+    FINALFAIL["Receipt persistence failure; no send"]
 
     SEND["CAP-04 Execute scoped pinned HTTPS request"]
     RESPONSE{"Upstream HTTP response obtained?"}
@@ -970,45 +970,23 @@ evidence can legitimately be recorded.
 The diagram must not be interpreted as a guarantee that every
 failure is represented by the same receipt state.
 
-### Open assurance concern: final destination rejection receipt
+### Final destination rejection receipt
 
-Source-level reconciliation of the previously inspected
-controlled-egress implementation and effective database
-constraints identifies a potential receipt inconsistency.
+After a persisted ALLOW evaluation, final destination rejection
+prevents sending and attempts to record rejected_after_allow.
+Migration 029 accepts this outcome while retaining the original
+ALLOW verdict; blocked_before_send remains reserved for BLOCK.
+AUD-03 covers the source and database constraint in isolation.
 
-After a persisted ALLOW evaluation, a final destination
-validation HTTPException can trigger an attempt to record
-blocked_before_send.
-
-The inspected transfer receipt constraints require
-allowed = false for blocked_before_send.
-
-The inspected receipt-update operation does not change the
-original allowed evaluation value.
-
-Consequently, the final rejection receipt may conflict
-with the existing database constraint.
-
-This concern affects evidence completeness and error
-handling. The final destination rejection still occurs
-before the prohibited connection is attempted.
-
-No successful bypass is established by this observation.
-
-This issue requires targeted confirmation and, if confirmed,
-remediation before the final MVP freeze.
-
-The workflow documentation deliberately retains the possible
-receipt failure rather than claiming guaranteed persistence.
-
-No application or database correction is performed by
-this architecture step.
+Check migration 029 in the final database and verify the actual
+receipt independently. A failed receipt write can still leave
+incomplete evidence even though no unsafe send was attempted.
 
 Supporting references:
 
 - governance-api/app/integration.py
-- database/migrations/021_controlled_egress_enforcement_receipts.sql
-- database/migrations/023_complete_egress_receipts.sql
+- database/migrations/029_egress_final_destination_receipt.sql
+- tests/test_aud03_egress_receipts_postgres.py
 - database-architecture.md, Sections 11 and 14
 
 A forwarded_upstream receipt records an upstream HTTP response.

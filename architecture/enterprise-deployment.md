@@ -1383,7 +1383,7 @@ the MVP remediation scope.
 | TM-15 | Protected governance persistence and backup evidence |
 | TM-16 | Scoped monitoring exposure |
 | TM-19 | Workload-specific Vault and database identities |
-| TM-21 | Controlled-egress receipt concern remains open |
+| TM-21 | Source corrected; verify migration 029 and receipts in final runtime |
 | TM-24 | Existing internal transport limitations and proposed hardening |
 | TM-25 | Trusted infrastructure and privileged operator boundary |
 | TM-26 | Qualified operational observations |

@@ -557,22 +557,11 @@ in its original acceptance environment.
 Required policy or inspection failure cannot be replaced
 by advisory AI permission.
 
-TM-21 remains open concerning receipt persistence following
-final destination rejection after an earlier ALLOW evaluation.
-
-The inspected implementation attempts to persist
-blocked_before_send when final destination validation
-rejects a previously allowed evaluation.
-
-The current receipt constraints may reject that update.
-
-This is a suspected evidence-integrity defect requiring
-targeted reproduction and applicable correction.
-
-The final destination rejection prevents the unsafe send.
-
-Successful rejection does not prove successful receipt
-persistence.
+TM-21's original ALLOW versus blocked_before_send constraint
+mismatch is corrected in source and migration 029. Final destination
+rejection records rejected_after_allow without sending. The final
+runtime still requires migration and receipt verification; a failed
+receipt write can leave incomplete evidence.
 
 An invalid Gateway response or failed evaluation
 persistence is distinct from a successfully persisted
@@ -871,7 +860,8 @@ Production-wide coverage, universal enforcement,
 guaranteed processing latency and independently verified
 training mastery are not established.
 
-TM-21 and the ownership-change training concern remain open.
+TM-21 deployment verification and the ownership-change
+training concern remain outstanding.
 
 These historical summaries are not new FULL verdicts.
 
@@ -930,7 +920,7 @@ test, not an implementation failure.
 
 | Concern | Required treatment |
 |---|---|
-| TM-21 | Reproduce and correct receipt inconsistency if confirmed |
+| TM-21 | Verify migration 029 deployment and actual receipt persistence |
 | TM-20 / TM-23 | Verify current-owner training and approval lifecycle |
 | Training events | Reconcile reactivation and overdue event integrity |
 | TM-30 | Assess conflicting privilege and approval transitions |

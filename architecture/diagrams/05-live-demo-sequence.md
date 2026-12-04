@@ -222,8 +222,8 @@ sequenceDiagram
                                     alt Final destination validation rejects
 
                                         Note over API,Receiver: No unsafe connection
-                                        API->>DB: Attempt blocked_before_send receipt
-                                        Note over API,DB: TM-21 receipt constraint concern remains open
+                                        API->>DB: Attempt rejected_after_allow receipt
+                                        Note over API,DB: Preserve ALLOW verdict; record final rejection separately
 
                                     else Final destination validation succeeds
 
@@ -329,7 +329,9 @@ Receipt persistence is a subsequent evidence operation.
 
 No successful receipt may be assumed when its write fails.
 
-TM-21 remains an outstanding targeted assurance concern.
+The corrected receipt constraint distinguishes an ALLOW
+evaluation from a subsequent destination rejection.
+Confirm migration 029 is applied in the target database.
 
 WF-01 through WF-07 retain the detailed operation-specific
 ordering, transaction and failure contracts.
@@ -529,16 +531,15 @@ observed upstream response and uncertain delivery.
 
 Verify receipt persistence independently.
 
-The final destination rejection after ALLOW is the
-specific TM-21 evidence-integrity concern.
-
-Successful rejection alone cannot close it.
+An ALLOW followed by final destination rejection records
+rejected_after_allow while preserving the original ALLOW.
+Verify the database migration and receipt independently.
 
 Do not infer delivery from ALLOW alone.
 
 Do not infer absence of delivery from an uncertain response.
 
-TM-21 requires targeted assurance and applicable remediation
+Any receipt write failure still requires separate assessment
 before final MVP freeze.
 
 Revoke temporary access and safely restore authorized
@@ -630,7 +631,8 @@ Step 197 prepares the detailed live runbook.
 
 Step 199 performs the final rehearsal.
 
-TM-21 and the training ownership-change concern remain open.
+Verify migration 029 and current-owner training behavior in
+the final environment before presenting their acceptance.
 
 No new runtime acceptance has occurred.
 

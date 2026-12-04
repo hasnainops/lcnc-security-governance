@@ -963,10 +963,10 @@ CAP-13 native release-guard acceptance.
 The existing threat model remains authoritative for
 residual-risk and evidence-coverage classifications.
 
-TM-21 remains open.
+TM-21 is corrected in source and migration 029.
 
-Software validation documentation does not resolve
-the controlled-egress receipt inconsistency.
+Software validation documentation does not establish
+final deployment or successful receipt persistence.
 
 ## 11. Learning-objective traceability
 

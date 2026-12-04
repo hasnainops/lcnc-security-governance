@@ -348,8 +348,8 @@ or cryptographic tamper resistance.
 The existing cascade-delete relationships can remove
 dependent historical evidence.
 
-The controlled-egress receipt inconsistency is tracked
-as TM-21 in threat-model.md.
+TM-21 in threat-model.md records the corrected source receipt
+constraint and remaining deployment verification.
 
 A failed receipt does not undo external execution.
 A rejected destination does not establish successful delivery.

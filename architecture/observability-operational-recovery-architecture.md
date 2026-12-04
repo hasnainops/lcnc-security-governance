@@ -874,9 +874,9 @@ automatic repetition is safe.
 The current architecture does not establish universal
 exactly-once execution or automatic idempotent recovery.
 
-TM-21 remains open because a final destination rejection
-after an ALLOW evaluation may conflict with the current
-receipt constraints.
+TM-21's original constraint mismatch is corrected in source
+and migration 029. Final runtime migration and receipt persistence
+remain to be verified.
 
 The final destination check prevents the unsafe send.
 
@@ -1337,7 +1337,7 @@ physical network dependencies beyond the implementation.
 | TM-15 | Structured evidence and protected backup handling |
 | TM-16 | Monitoring information exposure |
 | TM-19 | Credential service and database identity |
-| TM-21 | Controlled-egress receipt integrity remains open |
+| TM-21 | Source corrected; final migration and receipt verification outstanding |
 | TM-24 | Internal transport limitations |
 | TM-25 | Trusted host administration |
 | TM-26 | Snapshot schema, freshness and qualified health |
@@ -1363,7 +1363,7 @@ No new threat acceptance is established.
 | Backup restoration | Perform protected isolated restore acceptance |
 | Portable deployment provenance | Retain ARC-I32 and related packaging concerns |
 | Outstanding image upgrades | Assess and validate applicable changes |
-| TM-21 | Confirm and remediate the receipt inconsistency if confirmed |
+| TM-21 | Verify migration 029 and final receipt persistence |
 | Training ownership-change lifecycle | Confirm current-owner training-gate correctness |
 
 These items are assurance requirements or existing
@@ -1380,7 +1380,7 @@ The following classifications govern subsequent work:
 | Snapshot collector recovery | Acceptance evidence gap | Unavailable, stale and recovered observation verification |
 | Credential recovery | Scoped historical evidence; remaining assurance | Applicable credential and functional recovery verification |
 | PostgreSQL restoration | Acceptance evidence gap | Successful isolated restore and integrity evidence |
-| TM-21 | Open suspected receipt defect | Targeted regression and applicable implementation correction |
+| TM-21 | Source corrected; deployment unverified | Verify migration 029 and final receipt persistence |
 | Current-owner training lifecycle | Open suspected lifecycle defect | Ownership-change and approval-gate regression |
 | Portable artifact provenance | Outstanding supply-chain assurance | Applicable reproducible packaging and identity verification |
 | Six image upgrade candidates | Outstanding maintenance assessment | Compatibility, vulnerability and accepted-version evidence |

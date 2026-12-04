@@ -143,7 +143,7 @@ this architecture-level threat register.
 | TM-18 | Current request validation; applicable verified reviewer; locking; escalation and event persistence | Step 189D/F; LO3 | Business identity and non-repudiation remain limited; locking and reviewer checks are operation-specific | SCOPED |
 | TM-19 | Workload-specific policy; short-lived credentials; scoped DB grants; revocation evidence | Step 189F; LO5 | Development Vault and local credential/transport limitations | SCOPED |
 | TM-20 | Scoped owner authentication; assignments; completion transaction; approval gate | Step 189H; LO6 | Self-attestation is not verified mastery; completed assignments may retain a former owner and require current-owner readiness validation | SCOPED |
-| TM-21 | Final destination rejection prevents send; receipt update is attempted | Step 190E.3 source reconciliation | Potential receipt constraint failure and incomplete audit evidence | OPEN |
+| TM-21 | Final destination rejection preserves ALLOW and records rejected_after_allow under migration 029 | AUD-03 regression and migration 029 | Verify migration deployment and receipt persistence in the final environment; persistence failure remains possible | REMEDIATED IN SOURCE; DEPLOYMENT UNVERIFIED |
 | TM-22 | Scoped release binding and preflight; separate native digest guard acceptance | Step 189D; LO2 | Operational stock runtime does not establish atomic native release commitment | PARTIAL |
 | TM-23 | Application-scoped digest verification; current owner, expiry and revocation checks | Step 189H; LO6 | Bearer possession, browser handling and operator issuance remain trusted; ownership changes during protected reads require validation | SCOPED |
 | TM-24 | Private networks and loopback exposure reduce access paths | Step 189A/F | Internal HTTP and PostgreSQL sslmode=disable; no universal mTLS | PARTIAL |
@@ -281,85 +281,37 @@ A persisted transfer ALLOW does not prove external execution.
 
 The receipt outcome is a separate evidence property.
 
-## 10. TM-21 - Open controlled-egress receipt concern
+## 10. TM-21 - Controlled-egress receipt reconciliation
 
-### Source-level finding
+The transfer evaluation is persisted before controlled outbound
+execution. The current implementation preserves an ALLOW evaluation
+when final destination validation rejects the request, and attempts
+to record rejected_after_allow without connecting to the destination.
 
-The inspected controlled-egress implementation persists
-the transfer evaluation before attempting outbound execution.
+Migration 029 allows this combination while requiring
+blocked_before_send to retain a denied evaluation. An observed
+upstream HTTP response records forwarded_upstream; transport failures
+record delivery_unconfirmed. Receipt persistence remains separate
+from external execution and cannot undo a completed send.
 
-If the final destination validation raises the applicable
-HTTPException after an ALLOW evaluation, the implementation
-attempts to record blocked_before_send.
-
-The inspected database receipt constraints require
-allowed = false for blocked_before_send.
-
-The enforcement receipt update does not change the original
-allowed evaluation value.
-
-This creates a potential inconsistency between the preserved
-evaluation verdict and the later enforcement outcome.
-
-### Security impact
-
-The affected properties are integrity and accountability
-of enforcement evidence.
-
-The prohibited destination rejection occurs before the
-applicable connection is attempted.
-
-A successful exfiltration bypass is not established.
-
-The possible failure is that the receipt update is rejected,
-leaving incomplete evidence or an unexpected error response.
-
-### Required confirmation
-
-A targeted isolated regression must distinguish:
-
-- A valid Gateway BLOCK and its enforcement receipt.
-- An ALLOW followed by final destination rejection.
-- An actual upstream HTTP response.
-- A transport failure with delivery uncertainty.
-- A receipt persistence failure.
-
-The test must preserve the original transfer evaluation.
-
-It must not weaken destination restrictions or infer that
-a failed receipt establishes successful delivery.
-
-### Required remediation if confirmed
-
-Reconcile the evaluation and enforcement outcome contracts.
-
-The fix must preserve the distinction between initial
-transfer permission and subsequent execution prevention.
-
-Source and database regression coverage must verify
-the corrected receipt semantics.
-
-The architecture does not prescribe an unreviewed schema
-or application implementation change.
+The source and migration are covered by the targeted AUD-03 regression.
+Application of migration 029 and receipt persistence in the final
+runtime must be verified independently. No claim of successful delivery
+follows from an ALLOW evaluation or from a failed receipt write.
 
 ### Disposition
 
-Status: OPEN.
+Status: REMEDIATED IN SOURCE; DEPLOYMENT UNVERIFIED.
 
-Evidence: source-level reconciliation only.
-
-Carry TM-21 into Step 192 project-wide assurance.
-
-Complete targeted confirmation and applicable remediation
-before Step 194 final MVP freeze.
-
-Do not close this item through architecture documentation alone.
+This status addresses the original ALLOW versus blocked_before_send
+constraint mismatch. It does not accept the residual evidence risk of
+a receipt write failure or establish live deployment acceptance.
 
 ### Source traceability
 
 - ../governance-api/app/integration.py
-- ../database/migrations/021_controlled_egress_enforcement_receipts.sql
-- ../database/migrations/023_complete_egress_receipts.sql
+- ../database/migrations/029_egress_final_destination_receipt.sql
+- ../tests/test_aud03_egress_receipts_postgres.py
 - governance-workflow.md, WF-07
 - database-architecture.md, receipt constraints
 
@@ -433,7 +385,7 @@ The following remain distinct risk-treatment categories:
 This document does not grant risk acceptance on behalf
 of the examiner, operator or business stakeholder.
 
-The OPEN status of TM-21 requires explicit follow-through.
+The deployment and receipt-persistence status of TM-21 requires explicit follow-through.
 
 Other scoped and partial threats retain their residual risks.
 

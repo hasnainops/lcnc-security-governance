@@ -454,15 +454,16 @@ For a valid BLOCK evaluation in controlled egress, the API
 records blocked_before_send without contacting the receiver.
 
 If an ALLOW evaluation is followed by final destination
-rejection, the API attempts to record blocked_before_send.
-The TM-21 constraint mismatch remains open for validation
-and remediation.
+rejection, the API records rejected_after_allow while retaining
+the original ALLOW evaluation. Migration 029 permits this
+combination; confirm it is applied in the target database.
 
 A receipt persistence failure after sending cannot undo
 external delivery.
 
 Receipt persistence is separate from external execution.
-The TM-21 receipt-integrity concern remains open.
+Receipt persistence failure remains a separate operational
+concern even with the corrected outcome constraint.
 
 WF-07 describes the detailed operation and failure sequence.
 
