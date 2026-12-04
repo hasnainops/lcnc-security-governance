@@ -85,6 +85,9 @@ def test_training_gate_error_is_json_safe(
         "governance_decision_id": uuid4(),
         "status": "pending",
         "governance_outcome": "SECURITY_REVIEW",
+        "route_type": "security_review",
+        "required_role": "Security/GRC Reviewer",
+        "assigned_to": None,
     }
 
     connection = FakeConnection(approval)
@@ -117,6 +120,19 @@ def test_training_gate_error_is_json_safe(
         "get_training_gate",
         lambda connection, application_id: (
             training_gate
+        ),
+    )
+
+    monkeypatch.setattr(
+        automation,
+        "reviewer_policy_for_role",
+        lambda role: "verified-security-reviewer",
+    )
+    monkeypatch.setattr(
+        automation,
+        "verified_reviewer",
+        lambda authorization, assigned_to, required_role: (
+            "security-reviewer@example.com"
         ),
     )
 
