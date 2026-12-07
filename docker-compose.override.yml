@@ -12,12 +12,12 @@ services:
     image: "lcnc-governance-api-alpine-verified:b7e4b0b"
     pull_policy: never
     environment:
-      LCNC_APPSMITH_DRAFT_CREATE_ENABLED: "false"
+      LCNC_APPSMITH_DRAFT_CREATE_ENABLED: "true"
   governance-api-b:
     image: "lcnc-governance-api-alpine-verified:b7e4b0b"
     pull_policy: never
     environment:
-      LCNC_APPSMITH_DRAFT_CREATE_ENABLED: "false"
+      LCNC_APPSMITH_DRAFT_CREATE_ENABLED: "true"
   governance-portal:
     image: "lcnc-lo6-accepted-governance-portal:20261124T050517297898Z"
     pull_policy: never
