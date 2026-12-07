@@ -43,10 +43,27 @@ def test_normal_requests_do_not_query_db(client, monkeypatch):
     "/api/v1/applications/clone/" + EXTERNAL + "?workspaceId=test",
 ])
 def test_auto_publish_routes_fail_before_appsmith(client, monkeypatch, uri):
+    monkeypatch.delenv("LCNC_APPSMITH_DRAFT_CREATE_ENABLED", raising=False)
     monkeypatch.setattr(gate, "check_publish", lambda _: pytest.fail("Unexpected DB check"))
     response = request(client, uri)
     assert response.status_code == 403
     assert response.json()["reasons"] == ["unreviewed_auto_publish_route"]
+
+
+def test_verified_draft_create_switch_only_opens_canonical_create(client, monkeypatch):
+    monkeypatch.setenv("LCNC_APPSMITH_DRAFT_CREATE_ENABLED", "true")
+    monkeypatch.setattr(gate, "check_publish", lambda _: pytest.fail("Unexpected DB check"))
+    assert request(client, "/api/v1/applications", "POST").status_code == 204
+    for uri in (
+        "/api/v1/applications/", "/API/v1/applications",
+        "/api/v1/applications?workspaceId=fixture",
+        "/api/v1/applications/clone/" + EXTERNAL,
+    ):
+        assert request(client, uri, "POST").status_code == 403
+    assert request(client, "/api/v1/applications", "POST",
+                   **{"X-LCNC-Appsmith-Branch": "main"}).status_code == 403
+    monkeypatch.setenv("LCNC_APPSMITH_DRAFT_CREATE_ENABLED", "TRUE")
+    assert request(client, "/api/v1/applications", "POST").status_code == 403
 
 
 def test_application_list_read_still_passes(client):

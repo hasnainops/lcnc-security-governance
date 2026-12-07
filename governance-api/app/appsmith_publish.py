@@ -43,11 +43,14 @@ def publish_target(method, uri, branch=""):
             or any(p in (".", "..") for p in path.split("/"))
             or any(ord(c) < 32 for c in uri)):
         raise ValueError("noncanonical_request_target")
-    # The pinned Appsmith implementation auto-publishes the default page on
-    # create and publishes the copied pages on clone. Neither operation has
-    # a target application ID that can pass this app-scoped preflight.
-    # Reject them before forwarding; a separate native creation design is
-    # required before these routes can be enabled behind this proxy.
+    # Enable only the canonical create route after the operator has deployed
+    # and verified native Appsmith that creates an unpublished draft. The
+    # default stays closed for stock Appsmith, which auto-publishes on create.
+    # Appsmith still authenticates and authorizes the forwarded request.
+    if method == "POST" and path == "/api/v1/applications" and not query and not branch:
+        if os.getenv("LCNC_APPSMITH_DRAFT_CREATE_ENABLED") == "true":
+            return None
+    # Clone still auto-publishes; a new app ID cannot pass this preflight.
     if method == "POST" and (path.lower() in (
             "/api/v1/applications", "/api/v1/applications/")
             or path.lower().startswith("/api/v1/applications/clone")):
