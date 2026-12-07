@@ -9,11 +9,15 @@ services:
     image: "lcnc-discovery-arc-f21-candidate:20261125T134034Z"
     pull_policy: never
   governance-api-a:
-    image: "lcnc-lo6-accepted-governance-api-a:20261124T050517297898Z"
+    image: "lcnc-governance-api-alpine-verified:b7e4b0b"
     pull_policy: never
+    environment:
+      LCNC_APPSMITH_DRAFT_CREATE_ENABLED: "false"
   governance-api-b:
-    image: "lcnc-lo6-accepted-governance-api-b:20261124T050517297898Z"
+    image: "lcnc-governance-api-alpine-verified:b7e4b0b"
     pull_policy: never
+    environment:
+      LCNC_APPSMITH_DRAFT_CREATE_ENABLED: "false"
   governance-portal:
     image: "lcnc-lo6-accepted-governance-portal:20261124T050517297898Z"
     pull_policy: never
