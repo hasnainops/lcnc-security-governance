@@ -3,7 +3,7 @@
 # Local accepted images must exist before deployment.
 services:
   appsmith:
-    image: "appsmith/appsmith-ce@sha256:dc17b968c88eebf42b85c2e22b97efb55f2339b2d685e48f804c5f87bdd9d4e5"
+    image: "lcnc-appsmith-native-draft:82f4731"
     pull_policy: never
   discovery:
     image: "lcnc-discovery-arc-f21-candidate:20261125T134034Z"
