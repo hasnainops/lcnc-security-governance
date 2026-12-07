@@ -362,6 +362,8 @@ async function loadHistory(applicationId) {
       renderDetail("Governance Status", app.governance_status) +
       renderDetail("Last Seen", app.last_seen_at);
 
+    renderSecurityFindings(data);
+
     const riskHistory = document.getElementById("riskHistory");
     riskHistory.innerHTML = "";
 
@@ -570,6 +572,41 @@ function classificationCard(state) {
   );
 }
 
+
+function renderSecurityFindings(history) {
+  const container = document.getElementById("securityFindings");
+  const scan = latest(history.security_scans);
+
+  if (!scan) {
+    container.textContent = "No security scan recorded for this application.";
+    return;
+  }
+
+  const findings = (history.security_findings || [])
+    .filter(finding => finding.scan_id === scan.id);
+  const expected = Number(scan.finding_count);
+
+  if (!Number.isInteger(expected) || expected < 0 || findings.length !== expected) {
+    container.textContent = "Latest scan findings are incomplete; inspect the stored scan evidence.";
+    return;
+  }
+
+  if (expected === 0) {
+    container.textContent = "Latest scan recorded zero findings.";
+    return;
+  }
+
+  container.innerHTML =
+    `<p>Latest scan: ${escapeHtml(scan.scanned_at)} · ${expected} finding(s)</p>` +
+    findings.map(finding => `
+      <div class="history-entry">
+        <p><strong>${escapeHtml(finding.rule_id)} · ${escapeHtml(finding.title)}</strong>
+          ${badge(finding.severity)}</p>
+        <p><strong>Evidence:</strong> ${escapeHtml(finding.evidence)}</p>
+        <p><strong>Remediation:</strong> ${escapeHtml(finding.remediation)}</p>
+      </div>
+    `).join("");
+}
 
 function renderV2Summary(history, compliance, guidance, classificationState) {
   const container =

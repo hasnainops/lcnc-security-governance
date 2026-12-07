@@ -19,7 +19,7 @@ services:
     environment:
       LCNC_APPSMITH_DRAFT_CREATE_ENABLED: "true"
   governance-portal:
-    image: "lcnc-lo6-accepted-governance-portal:20261124T050517297898Z"
+    image: "lcnc-governance-portal-findings-verified:20261207"
     pull_policy: never
   grafana:
     image: "grafana/grafana@sha256:ab5cb380e3ff3172d6c8bd2e7cfd31cce977d2881b260e1f5bc089bf0b759b43"
