@@ -29,3 +29,23 @@ Operational Appsmith runs as `uid=0(root)`. Root is an explicitly accepted vendo
 This decision ends at the **earlier** of the final interview/rehearsal period ending or 2026-12-14T08:24:44+00:00. Stop use immediately if the service becomes reachable beyond loopback, real data enters the demo, the image or network scope changes, or a required guard fails.
 
 If rehearsals continue after expiry: pause use under this decision, re-scan the exact images, recheck the network, data scope, root runtime and guards, then record a new dated risk decision with its own maximum seven-day period. Do not extend or backdate this record.
+
+## Runtime and component triage — 2026-12-07T08:29:41+00:00
+
+The operational Appsmith container had no default route in `/proc/net/route`.
+A direct `curl --noproxy '*'` request to `http://1.1.1.1/` returned HTTP
+`000`, exit `7` (connection failed). This supports **no direct public
+Internet route** at the time tested; it does not establish that every
+possible indirect path through another service is impossible.
+
+The process snapshot showed Caddy and Java running. It did not show the
+bundled MongoDB command-line tools running. No process labelled `node`
+appeared; `MainThread` was not identified. These observations do not
+prove package-level or vulnerable code-path unreachability.
+
+The accompanying [95-pair triage](LO2-Appsmith-v22-finding-triage.csv)
+records every advisory/package pair from the packaged-image scan. Server
+findings are treated as potentially exposed; other component reachability
+remains unknown. No pair is marked not affected or cleared. Recheck the
+network, processes, authentication and publish denial after recreating
+Appsmith with the packaged image.
