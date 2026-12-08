@@ -3,6 +3,8 @@
 # Local accepted images must exist before deployment.
 services:
   appsmith:
+    environment:
+      APPSMITH_GOVERNANCE_PREFLIGHTURL: "http://governance-api:8000/internal/appsmith/publish-preflight"
     image: "lcnc-appsmith-native-draft:82f4731"
     pull_policy: never
   discovery:
