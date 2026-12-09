@@ -140,7 +140,54 @@ def test_orchestration_reuses_locked_transaction(monkeypatch):
         assess,
     )
 
+    events = []
+
+    class Counter:
+        def labels(self, *, level):
+            assert level == "low"
+            assert connection.closed, "Counter updated before commit"
+            return self
+
+        def inc(self):
+            events.append("counted")
+
+    class Histogram:
+        def observe(self, score):
+            assert score == 10
+            assert connection.closed, "Histogram updated before commit"
+            events.append("observed")
+
+    monkeypatch.setattr(risk_orchestration, "RISK_ASSESSMENTS_TOTAL", Counter())
+    monkeypatch.setattr(risk_orchestration, "RISK_SCORE", Histogram())
+
     result = risk_orchestration.assess_risk_if_needed(app_id)
 
     assert result["action"] == "assessed"
+    assert connection.closed
+    assert events == ["counted", "observed"]
+
+
+def test_orchestration_skip_does_not_count(monkeypatch):
+    connection = FakeConnection()
+    monkeypatch.setitem(APPLICATION, "risk_status", "assessed")
+    monkeypatch.setattr(risk_orchestration, "get_connection", lambda: connection)
+
+    class NoMetrics:
+        def labels(self, **_kwargs):
+            raise AssertionError("Skipped assessment must not be counted")
+
+        def observe(self, _value):
+            raise AssertionError("Skipped assessment must not be observed")
+
+    monkeypatch.setattr(risk_orchestration, "RISK_ASSESSMENTS_TOTAL", NoMetrics())
+    monkeypatch.setattr(risk_orchestration, "RISK_SCORE", NoMetrics())
+    monkeypatch.setattr(
+        risk_orchestration,
+        "assess_and_persist",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(
+            AssertionError("Skipped assessment must not be persisted")
+        ),
+    )
+
+    assert risk_orchestration.assess_risk_if_needed(uuid4())["action"] == "skipped"
     assert connection.closed

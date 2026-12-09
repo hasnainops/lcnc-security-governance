@@ -148,11 +148,15 @@ def mark_application_seen(
 
 
 from .assessment import assess_and_persist as assess_risk_and_persist
+from .metrics import RISK_ASSESSMENTS_TOTAL, RISK_SCORE
 
 
 @app.post("/applications/{application_id}/assess")
 def assess_application_risk(application_id: UUID):
-    return assess_risk_and_persist(application_id)
+    result = assess_risk_and_persist(application_id)
+    RISK_ASSESSMENTS_TOTAL.labels(level=result["level"]).inc()
+    RISK_SCORE.observe(result["score"])
+    return result
 
 
 from .risk_orchestration import assess_risk_if_needed

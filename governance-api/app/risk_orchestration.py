@@ -6,6 +6,7 @@ from fastapi import HTTPException
 
 from .assessment import assess_and_persist
 from .database import get_connection
+from .metrics import RISK_ASSESSMENTS_TOTAL, RISK_SCORE
 
 
 def assess_risk_if_needed(application_id: UUID):
@@ -41,10 +42,15 @@ def assess_risk_if_needed(application_id: UUID):
 
         result = assess_and_persist(application_id, connection=connection)
 
-        return {
-            "action": "assessed",
-            "assessment_id": result["assessment_id"],
-            "risk_status": result["risk_status"],
-            "score": result["score"],
-            "level": result["level"],
-        }
+    # Record metrics only after the transaction has committed. A skipped or
+    # rolled-back assessment must not be counted.
+    RISK_ASSESSMENTS_TOTAL.labels(level=result["level"]).inc()
+    RISK_SCORE.observe(result["score"])
+
+    return {
+        "action": "assessed",
+        "assessment_id": result["assessment_id"],
+        "risk_status": result["risk_status"],
+        "score": result["score"],
+        "level": result["level"],
+    }

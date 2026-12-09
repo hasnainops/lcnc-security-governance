@@ -11,12 +11,12 @@ services:
     image: "lcnc-discovery-arc-f21-candidate:20261125T134034Z"
     pull_policy: never
   governance-api-a:
-    image: "lcnc-governance-api-alpine-verified:b7e4b0b"
+    image: "lcnc-governance-api-riskmetrics:20261209"
     pull_policy: never
     environment:
       LCNC_APPSMITH_DRAFT_CREATE_ENABLED: "true"
   governance-api-b:
-    image: "lcnc-governance-api-alpine-verified:b7e4b0b"
+    image: "lcnc-governance-api-riskmetrics:20261209"
     pull_policy: never
     environment:
       LCNC_APPSMITH_DRAFT_CREATE_ENABLED: "true"
