@@ -269,7 +269,7 @@ def test_environment_proxies_and_redirects_ignored(
     monkeypatch.setattr(
         integration,
         "_classify_destination",
-        lambda url, *, include_addresses: (
+        lambda url: (
             urlparse(url),
             "approved_external",
             (ip_address("93.184.216.34"),),
@@ -319,7 +319,6 @@ def test_mixed_public_private_dns_answer_fails_closed(
     with pytest.raises(HTTPException) as exc:
         integration._classify_destination(
             "https://approved.example/receive",
-            include_addresses=True,
         )
 
     assert exc.value.status_code == 403

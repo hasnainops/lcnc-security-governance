@@ -133,10 +133,7 @@ def local_https(monkeypatch, tmp_path):
 
     worker.start()
 
-    def classify(url, *, include_addresses=False):
-
-        assert include_addresses is True
-
+    def classify(url):
         return (
             urlparse(url),
             "approved_external",

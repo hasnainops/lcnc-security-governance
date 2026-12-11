@@ -12,6 +12,16 @@ from .database import get_connection
 from .discovery_observation import AppsmithObservation
 
 
+LATEST_OBSERVATION_SQL = """
+    SELECT id
+    FROM discovery_observations
+    WHERE application_id = %s
+      AND source = %s
+    ORDER BY observed_at DESC, received_at DESC
+    LIMIT 1;
+"""
+
+
 def canonical_observation(observation: AppsmithObservation):
     document = observation.model_dump(mode="json")
     document["observed_at"] = observation.observed_at.astimezone(
@@ -115,14 +125,7 @@ def persist_discovery_observation(
             and "page_ids" in observation.model_fields_set
         ):
             latest = connection.execute(
-                """
-                SELECT id
-                FROM discovery_observations
-                WHERE application_id = %s
-                  AND source = %s
-                ORDER BY observed_at DESC, received_at DESC
-                LIMIT 1;
-                """,
+                LATEST_OBSERVATION_SQL,
                 (application_id, observation.source),
             ).fetchone()
 
@@ -203,14 +206,7 @@ def persist_discovery_observation(
         # transaction as the accepted discovery observation.
         if created and observation.collection_complete:
             latest_evidence = connection.execute(
-                """
-                SELECT id
-                FROM discovery_observations
-                WHERE application_id = %s
-                  AND source = %s
-                ORDER BY observed_at DESC, received_at DESC
-                LIMIT 1;
-                """,
+                LATEST_OBSERVATION_SQL,
                 (application_id, observation.source),
             ).fetchone()
 

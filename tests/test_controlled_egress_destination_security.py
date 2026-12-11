@@ -88,12 +88,13 @@ def test_server_allowlist_marks_public_host_approved(
         lambda *args, **kwargs: _addr("93.184.216.34"),
     )
 
-    parsed, trust = integration._classify_destination(
+    parsed, trust, addresses = integration._classify_destination(
         "https://approved.example/receive"
     )
 
     assert parsed.hostname == "approved.example"
     assert trust == "approved_external"
+    assert tuple(str(address) for address in addresses) == ("93.184.216.34",)
 
 
 def test_public_host_not_on_allowlist_is_unapproved(
@@ -110,7 +111,7 @@ def test_public_host_not_on_allowlist_is_unapproved(
         lambda *args, **kwargs: _addr("93.184.216.34"),
     )
 
-    _, trust = integration._classify_destination(
+    _, trust, _addresses = integration._classify_destination(
         "https://other.example/receive"
     )
 

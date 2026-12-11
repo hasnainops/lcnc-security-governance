@@ -55,7 +55,7 @@ def _approved_external_hosts():
     }
 
 
-def _classify_destination(destination_url, *, include_addresses=False):
+def _classify_destination(destination_url):
     """Validate a target and derive destination trust server-side."""
 
     parsed = urlparse(destination_url)
@@ -151,22 +151,19 @@ def _classify_destination(destination_url, *, include_addresses=False):
         else "unapproved_external"
     )
 
-    if include_addresses:
-        return (
-            parsed,
-            destination_trust,
-            tuple(
-                sorted(
-                    addresses,
-                    key=lambda address: (
-                        address.version,
-                        int(address),
-                    ),
-                )
-            ),
-        )
-
-    return parsed, destination_trust
+    return (
+        parsed,
+        destination_trust,
+        tuple(
+            sorted(
+                addresses,
+                key=lambda address: (
+                    address.version,
+                    int(address),
+                ),
+            )
+        ),
+    )
 
 
 def _validate_gateway_result(result, request):
@@ -287,7 +284,7 @@ def evaluate_and_persist(
             detail="Application not found",
         )
 
-    parsed, destination_trust = (
+    parsed, destination_trust, _addresses = (
         _classify_destination(
             payload.destination_url
         )
@@ -622,10 +619,7 @@ def _send_pinned_request(
             "Controlled egress must not follow redirects"
         )
 
-    parsed, _trust, addresses = _classify_destination(
-        url,
-        include_addresses=True,
-    )
+    parsed, _trust, addresses = _classify_destination(url)
 
     hostname = parsed.hostname.lower().rstrip(".")
 

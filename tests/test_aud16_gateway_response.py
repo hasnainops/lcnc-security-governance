@@ -180,6 +180,7 @@ def test_gateway_contract(monkeypatch, scenario):
                 hostname="example.invalid",
             ),
             trust,
+            (),
         ),
     )
 

@@ -43,6 +43,22 @@ INPUT_FIELDS = (
 )
 
 
+def _has_verified_release(app, payload):
+    native_id = app.get("external_id")
+    release_digest = payload.get("release_sha256")
+    return (
+        isinstance(native_id, str)
+        and bool(native_id)
+        and payload.get("external_id") == native_id
+        and payload.get("collection_complete") is True
+        and not payload.get("pending_reasons")
+        and payload.get("manifest_version") == "appsmith-release-manifest-v1"
+        and isinstance(release_digest, str)
+        and len(release_digest) == 64
+        and all(c in "0123456789abcdef" for c in release_digest)
+    )
+
+
 def build_decision_binding(app, source, policy, outcome):
     """Bind governance decisions to verified native release evidence."""
 
@@ -70,23 +86,10 @@ def build_decision_binding(app, source, policy, outcome):
         "outcome": outcome,
     }
 
-    native_id = app.get("external_id")
     manifest = payload.get("manifest_version")
     release_digest = payload.get("release_sha256")
 
-    release_verified = (
-        isinstance(native_id, str)
-        and bool(native_id)
-        and payload.get("external_id") == native_id
-        and payload.get("collection_complete") is True
-        and not payload.get("pending_reasons")
-        and manifest == "appsmith-release-manifest-v1"
-        and isinstance(release_digest, str)
-        and len(release_digest) == 64
-        and all(c in "0123456789abcdef" for c in release_digest)
-    )
-
-    if release_verified:
+    if _has_verified_release(app, payload):
 
         evidence.update({
             "manifest_version": manifest,

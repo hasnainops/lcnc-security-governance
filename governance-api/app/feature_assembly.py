@@ -106,6 +106,26 @@ def _comparable_window(window, max_gap):
                for previous, current in zip(window, window[1:]))
 
 
+def _window_from_boundary(ordered, window_start, end_at):
+    """Return the last baseline and subsequent observations in range."""
+
+    baseline_index = None
+    for index, observation in enumerate(ordered):
+        if observation.observed_at <= window_start:
+            baseline_index = index
+        else:
+            break
+
+    if baseline_index is None:
+        return []
+
+    return [
+        item
+        for item in ordered[baseline_index:]
+        if item.observed_at <= end_at
+    ]
+
+
 def verified_changes_from_history(observations, end_at):
     """Count observed structural transitions over a verified 24h window.
 
@@ -130,22 +150,7 @@ def verified_changes_from_history(observations, end_at):
     if len(timestamps) != len(set(timestamps)):
         return None
 
-    baseline_index = None
-
-    for index, observation in enumerate(ordered):
-        if observation.observed_at <= window_start:
-            baseline_index = index
-        else:
-            break
-
-    if baseline_index is None:
-        return None
-
-    window = [
-        item
-        for item in ordered[baseline_index:]
-        if item.observed_at <= end_at
-    ]
+    window = _window_from_boundary(ordered, window_start, end_at)
 
     if not window:
         return None

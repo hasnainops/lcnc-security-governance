@@ -61,6 +61,7 @@ def _verified_jit_actor(authorization, asserted_actor):
 jit_router = APIRouter(
     prefix="/privileges",
     tags=["JIT Privileges"],
+    responses={403: {"description": "Reviewer authorization or actor binding failed"}},
 )
 
 
