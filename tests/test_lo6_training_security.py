@@ -342,5 +342,5 @@ def test_completion_route_forwards_authorization_header():
 
     body = ast.get_source_segment(source, function)
 
-    assert "Header(default=None)" in body
+    assert "Annotated[str | None, Header()] = None" in body
     assert "authorization=authorization" in body

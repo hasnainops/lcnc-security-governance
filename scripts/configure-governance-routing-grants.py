@@ -6,6 +6,8 @@ from pathlib import Path
 import subprocess
 import tempfile
 
+VAULT_JSON_FLAG = "-format=json"
+
 
 ROOT = Path(__file__).resolve().parents[1]
 ROLE_PATH = "database/roles/governance-automation"
@@ -25,7 +27,7 @@ def vault(*args, payload=None):
     )
     if result.returncode:
         raise RuntimeError("Vault operation failed; raw response withheld")
-    return json.loads(result.stdout) if "-format=json" in args else None
+    return json.loads(result.stdout) if VAULT_JSON_FLAG in args else None
 
 
 def updated_role(data):
@@ -58,7 +60,7 @@ def main():
     )
     if check.returncode or check.stdout.strip() != "t":
         raise RuntimeError("Apply migration 025 before configuring routing grants")
-    original = vault("read", "-format=json", ROLE_PATH)["data"]
+    original = vault("read", VAULT_JSON_FLAG, ROLE_PATH)["data"]
     payload = updated_role(original)
     if payload != original:
         git_dir = Path(subprocess.check_output(
@@ -72,7 +74,7 @@ def main():
             handle.write("\n")
         print("Vault database role configuration backup:", backup_path)
         vault("write", ROLE_PATH, "-", payload=payload)
-    saved = vault("read", "-format=json", ROLE_PATH)["data"]
+    saved = vault("read", VAULT_JSON_FLAG, ROLE_PATH)["data"]
     if saved != payload:
         raise RuntimeError("Role verification failed; existing clients have not been restarted")
     print("PASS: governance-automation routing grants configured; existing settings preserved.")

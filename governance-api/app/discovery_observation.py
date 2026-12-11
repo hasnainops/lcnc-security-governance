@@ -175,21 +175,19 @@ class ObservedDataFieldEvidence(ObservationModel):
                 )
 
         elif self.coverage == "partial":
-            if self.pages_inspected == 0:
-                raise ValueError(
-                    "Partial evidence requires inspected pages"
-                )
-
-            if (
-                self.pages_inspected == self.pages_expected
-                and not self.field_identifiers
-                and self.dynamic_bindings_detected == 0
-            ):
-                raise ValueError(
-                    "Empty inspected evidence must be none_observed"
-                )
+            self._check_partial_coverage()
 
         return self
+
+    def _check_partial_coverage(self):
+        if self.pages_inspected == 0:
+            raise ValueError("Partial evidence requires inspected pages")
+        if (
+            self.pages_inspected == self.pages_expected
+            and not self.field_identifiers
+            and self.dynamic_bindings_detected == 0
+        ):
+            raise ValueError("Empty inspected evidence must be none_observed")
 
 
 class AppsmithObservation(ObservationModel):

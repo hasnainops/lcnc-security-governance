@@ -7,7 +7,7 @@ Governance Automation. Keep both implementations synchronized.
 import json
 import os
 
-from urllib.error import HTTPError, URLError
+from urllib.error import HTTPError
 from urllib.request import (
     HTTPRedirectHandler,
     ProxyHandler,
@@ -83,7 +83,7 @@ def verified_access_principal(authorization):
         ) from None
 
     except (
-        URLError, OSError, KeyError, TypeError,
+        OSError, KeyError, TypeError,
         ValueError, AttributeError,
     ):
         raise ReviewerAccessError(

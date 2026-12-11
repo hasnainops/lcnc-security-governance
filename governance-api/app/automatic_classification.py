@@ -151,7 +151,7 @@ def _reuse_assessment(connection, application, inputs, identity, input_hash):
             )},
             "model_sha256": evidence.get("model_sha256"),
         })
-    except (ValidationError, TypeError, ValueError):
+    except (TypeError, ValueError):
         return None
     if (result.model_version != identity.classification_model_version
             or result.model_sha256 != identity.classification_model_sha256

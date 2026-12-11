@@ -346,7 +346,7 @@ def test_history_and_current_result_rollback_together(scenario, monkeypatch):
         connection.execute(f"CREATE TRIGGER {name} BEFORE UPDATE ON applications FOR EACH ROW EXECUTE FUNCTION {name}();")
     mock_ml(monkeypatch, service.automatic_classification)
     try:
-        with pytest.raises(Exception):
+        with pytest.raises(psycopg.errors.RaiseException):
             service.automatic_classification.classify_if_needed(app_id)
         assert not history()
     finally:
@@ -377,7 +377,7 @@ def test_api_role_can_declare_without_credential_write_permission(scenario, monk
         assert save()["action"] == "saved"
         mock_ml(monkeypatch, service.automatic_classification)
         assert service.automatic_classification.classify_if_needed(app_id)["action"] == "assessed"
-        with pytest.raises(Exception):
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
             with workload_connection() as connection:
                 connection.execute("UPDATE application_owner_credentials SET revoked_at=NOW() WHERE application_id=%s;", (app_id,))
     finally:

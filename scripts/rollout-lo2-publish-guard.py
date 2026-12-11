@@ -134,7 +134,7 @@ def main():
             "--force-recreate", "--wait", "--wait-timeout", "240", "appsmith-proxy")
 
         # A nonexistent native ID verifies routing without publishing the test app.
-        status, headers, body = http("http://127.0.0.1:8080/api/v1/applications/publish/000000000000000000000000", "POST")
+        status, _, body = http("http://127.0.0.1:8080/api/v1/applications/publish/000000000000000000000000", "POST")
         if (status != 403 or not isinstance(body, dict) or body.get("scope") != VERSION
                 or body.get("reasons") != ["unique_discovered_application_required"]):
             raise RuntimeError("Proxy did not return the expected guard denial")

@@ -69,7 +69,7 @@ def main():
             (evidence / "replica-denials.json").write_text(json.dumps(probes, indent=2) + "\n")
             print("PASS:", service, "returned a formatted, persisted HTTP 403 denial.", flush=True)
         # An absent app tests proxy response forwarding without publishing the LO1 app.
-        status, headers, body = base.http(
+        status, _, body = base.http(
             "http://127.0.0.1:8080/api/v1/applications/publish/000000000000000000000000", "POST")
         validate_envelope(status, body)
         if body["reasons"] != ["unique_discovered_application_required"]:

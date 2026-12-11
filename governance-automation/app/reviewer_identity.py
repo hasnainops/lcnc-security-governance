@@ -1,7 +1,7 @@
 """Authenticate a Security/GRC reviewer using the local Vault identity store."""
 import json
 import os
-from urllib.error import HTTPError, URLError
+from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 from uuid import UUID
 
@@ -51,7 +51,7 @@ def verified_reviewer(
         if exc.code in (400, 401, 403):
             raise ReviewerAccessError(403, "Reviewer credential refused.") from None
         raise ReviewerAccessError(503, "Reviewer identity service unavailable.") from None
-    except (URLError, OSError, KeyError, TypeError, ValueError, AttributeError):
+    except (OSError, KeyError, TypeError, ValueError, AttributeError):
         raise ReviewerAccessError(403, "Reviewer identity could not be verified.") from None
     if not isinstance(policies, list) or required_policy not in policies:
         raise ReviewerAccessError(403, "Security reviewer role required.")
@@ -116,7 +116,7 @@ def verified_access_principal(authorization):
         ) from None
 
     except (
-        URLError, OSError, KeyError, TypeError,
+        OSError, KeyError, TypeError,
         ValueError, AttributeError,
     ):
         raise ReviewerAccessError(

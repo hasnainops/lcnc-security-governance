@@ -3,6 +3,7 @@
 import ast
 import copy
 from pathlib import Path
+from typing import Annotated
 from uuid import UUID, uuid4
 
 import pytest
@@ -96,6 +97,7 @@ def create_client(events):
     namespace = {
         "UUID": UUID,
         "Header": Header,
+        "Annotated": Annotated,
         "HTTPException": HTTPException,
         "ReviewerAccessError": ReviewerAccessError,
         "verified_access_principal": verify_principal,

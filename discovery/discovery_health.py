@@ -6,7 +6,7 @@ from pathlib import Path
 import tempfile
 import time
 
-STATUS_PATH = Path("/tmp/lcnc-discovery-success")
+STATUS_PATH = Path("/app/status/discovery-success")
 MAX_AGE_SECONDS = 180
 
 

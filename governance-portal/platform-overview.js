@@ -32,7 +32,7 @@
   })[char]);
 
   function validate(data) {
-    if (!data || data.schema_version !== 1 || data.source !== "docker_compose" ||
+    if (data?.schema_version !== 1 || data.source !== "docker_compose" ||
         !["current", "stale", "unavailable"].includes(data.observation_status) ||
         data.stale_after_seconds !== 30 || !Array.isArray(data.services) ||
         data.services.length !== catalog.length) throw new Error("Invalid status response");
@@ -106,11 +106,12 @@
       };
       const policy = item.check === "policy_decisions";
       const checkLabel = policy ? "Policy decisions" : "Inventory read";
-      const detail = item.status === "passed"
-        ? (policy
+      let detail = item.reason;
+      if (item.status === "passed") {
+        detail = policy
           ? `${item.cases_passed}/${item.cases_total} cases matched`
-          : `${item.application_count} applications`)
-        : item.reason;
+          : `${item.application_count} applications`;
+      }
       const timing = item.observed_at
         ? `Observed ${item.observed_at} · age ${Math.floor(item.age_seconds)}s`
         : "No usable observation";
@@ -136,6 +137,7 @@
         functionalDuration = (functionalMono - started) / 1000;
       } catch (error) {
         functionalData = null;
+        console.warn("Functional report unavailable:", error.message);
       } finally {
         clearTimeout(timer);
         functionalBusy = false;
@@ -148,13 +150,16 @@
       const model = view(data, elapsed);
       const observation = get("platformObservation");
       observation.className = model.status;
-      observation.textContent = model.status === "current"
-        ? "Current observation · this does not certify every business workflow."
-        : model.status === "stale"
-          ? "Stale observation · last known values only; current counts withheld. Check the host collector."
-          : `Observation unavailable · ${failure || data?.reason || "unknown reason"}. Container health cannot be inferred.`;
+      if (model.status === "current") {
+        observation.textContent = "Current observation · this does not certify every business workflow.";
+      } else if (model.status === "stale") {
+        observation.textContent = "Stale observation · last known values only; current counts withheld. Check the host collector.";
+      } else {
+        observation.textContent = `Observation unavailable · ${failure || data?.reason || "unknown reason"}. Container health cannot be inferred.`;
+      }
+      const age = model.age === null ? "unknown" : `${Math.floor(model.age)}s`;
       get("platformTime").textContent = data?.observed_at
-        ? `Source: Docker Compose · observed ${data.observed_at} · age ${model.age === null ? "unknown" : Math.floor(model.age) + "s"} · refresh every 10s`
+        ? `Source: Docker Compose · observed ${data.observed_at} · age ${age} · refresh every 10s`
         : "Source: Docker Compose · no usable observation timestamp";
       const labels = ["Running / 20 expected", "Docker healthy", "Health check not configured", "Missing or multiple"];
       get("platformSummary").innerHTML = labels.map((label, i) =>

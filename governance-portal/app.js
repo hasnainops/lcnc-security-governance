@@ -562,11 +562,12 @@ function renderEvidenceCard(label, primary, secondary = "", id = "") {
 
 function classificationCard(state) {
   const assessed = state?.ml_classification_status === "assessed";
+  const reviewState = state?.review_required ? "required" : "not flagged";
   return renderEvidenceCard(
     "AI Classification · advisory",
     assessed ? state.suggested_classification : (state?.ml_classification_status || "Current evidence unavailable"),
     assessed
-      ? `Confidence: ${displayPercent(state.confidence)} · Human review: ${state.review_required ? "required" : "not flagged"}`
+      ? `Confidence: ${displayPercent(state.confidence)} · Human review: ${reviewState}`
       : (state?.pending_reasons || []).join(", "),
     "classificationCurrentSummary"
   );

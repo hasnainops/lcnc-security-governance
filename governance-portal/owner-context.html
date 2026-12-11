@@ -32,11 +32,11 @@
         <label class="attestation"><input id="attested" type="checkbox" required> I am the assigned owner and attest that this declaration accurately describes the application.</label>
         <button id="saveContext" type="submit">Save and assess automatically</button>
       </form>
-      <p id="ownerMessage" role="status" aria-live="polite"></p>
+      <output id="ownerMessage" aria-live="polite"></output>
     </section>
     <section class="panel" aria-labelledby="classificationHeading">
       <h2 id="classificationHeading">Current classification</h2>
-      <p id="classificationStatus" role="status" aria-live="polite">Select an application.</p>
+      <output id="classificationStatus" aria-live="polite">Select an application.</output>
       <dl id="classificationDetails"></dl>
       <p class="help">AI suggestions are advisory. The governed classification remains in force until an authorized governance action changes it. Incomplete observations remain visible as limitations.</p>
       <details><summary>Evidence and review reasons</summary><pre id="classificationEvidence">No evidence loaded.</pre></details>
@@ -45,7 +45,7 @@
       <h2 id="achievementHeading">Security achievements</h2>
       <p>Recognition is based on assessed security controls and recorded training progress.</p>
       <p class="help">Load your private owner credential above to view your application-specific results.</p>
-      <p id="achievementStatus" role="status" aria-live="polite">Owner credential required.</p>
+      <output id="achievementStatus" aria-live="polite">Owner credential required.</output>
       <dl>
         <dt>Security score</dt>
         <dd id="achievementScore">—</dd>
@@ -64,9 +64,9 @@
         Read each assigned module before recording completion.
         Completion is self-attested and does not certify mastery.
       </p>
-      <p id="trainingStatus" role="status" aria-live="polite">
+      <output id="trainingStatus" aria-live="polite">
         Load your owner credential to view assigned training.
-      </p>
+      </output>
       <div id="trainingModules"></div>
 
     </section>

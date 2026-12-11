@@ -12,6 +12,9 @@ import uuid
 from pathlib import Path
 from urllib.parse import urlencode
 
+VAULT_JSON_FLAG = "-format=json"
+PRIVILEGE_REQUESTS_PATH = "/privileges/requests"
+
 ROOT = Path(__file__).resolve().parents[1]
 
 helpers = runpy.run_path(
@@ -139,7 +142,7 @@ def create_identity(role, policy):
 
     login = json.loads(
         vault(
-            "write", "-format=json",
+            "write", VAULT_JSON_FLAG,
             f"auth/userpass/login/{username}",
             f"password={password}",
         )
@@ -158,10 +161,10 @@ def create_identity(role, policy):
 
 def run_checks():
     baseline_users = json.loads(
-        vault("list", "-format=json", "auth/userpass/users")
+        vault("list", VAULT_JSON_FLAG, "auth/userpass/users")
     )
     baseline_entities = json.loads(
-        vault("list", "-format=json", "identity/entity/id")
+        vault("list", VAULT_JSON_FLAG, "identity/entity/id")
     )
 
     assert isinstance(baseline_users, list)
@@ -186,7 +189,7 @@ def run_checks():
     check(
         "Viewer cannot list JIT requests",
         probe(
-            automation, "GET", "/privileges/requests",
+            automation, "GET", PRIVILEGE_REQUESTS_PATH,
             viewer_token,
         ),
         403,
@@ -195,7 +198,7 @@ def run_checks():
     check(
         "Reviewer can list JIT requests",
         probe(
-            automation, "GET", "/privileges/requests",
+            automation, "GET", PRIVILEGE_REQUESTS_PATH,
             reviewer_token,
         ),
         200,
@@ -264,7 +267,7 @@ def run_checks():
     check(
         "Authenticated requester reaches application lookup",
         probe(
-            automation, "POST", "/privileges/requests",
+            automation, "POST", PRIVILEGE_REQUESTS_PATH,
             viewer_token, jit_request,
         ),
         404,
@@ -276,7 +279,7 @@ def run_checks():
     check(
         "Requester role escalation rejected",
         probe(
-            automation, "POST", "/privileges/requests",
+            automation, "POST", PRIVILEGE_REQUESTS_PATH,
             viewer_token, spoofed_request,
         ),
         403,
@@ -381,10 +384,10 @@ def cleanup():
 
     try:
         users = json.loads(
-            vault("list", "-format=json", "auth/userpass/users")
+            vault("list", VAULT_JSON_FLAG, "auth/userpass/users")
         )
         entities = json.loads(
-            vault("list", "-format=json", "identity/entity/id")
+            vault("list", VAULT_JSON_FLAG, "identity/entity/id")
         )
 
         if any(name in users for name in created_users):

@@ -1,3 +1,4 @@
+output { display: block; margin-block: 1em; }
 header a { color: white; padding: 10px; }
 .owner-layout { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; }
 .owner-layout label { display: block; font-weight: 600; margin: 20px 0 8px; }

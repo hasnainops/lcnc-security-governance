@@ -259,10 +259,7 @@ def analyze_and_persist(
                 "lo1_diagnostic_provenance":
                     diagnostic_provenance,
                 "feature_provenance": {
-                    **{
-                        name: "verified_appsmith_observation"
-                        for name in OBSERVED_FEATURES[:-1]
-                    },
+                    **dict.fromkeys(OBSERVED_FEATURES[:-1], "verified_appsmith_observation"),
                     "changes_last_24h":
                         "cold_start_witnessed_only",
                 },

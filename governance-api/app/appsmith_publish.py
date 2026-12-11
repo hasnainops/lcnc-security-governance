@@ -79,7 +79,7 @@ def source_content(source):
                           ("connectors", "connector_id"),
                           ("observed_actions", "action_id")):
         if key in payload:
-            payload[key] = sorted(payload[key], key=(lambda x: x[identity]) if identity else None)
+            payload[key] = sorted(payload[key], key=(lambda x, key=identity: x[key]) if identity else None)
     return hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()
 
 

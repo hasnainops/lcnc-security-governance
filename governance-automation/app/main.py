@@ -1,3 +1,4 @@
+from typing import Annotated
 import logging
 from html import escape
 import os
@@ -36,6 +37,10 @@ app = FastAPI(
 
 
 app.include_router(jit_router)
+
+SECURITY_REVIEWER_ROLE = "Security/GRC Reviewer"
+APPROVAL_NOT_FOUND = "Approval request not found."
+LOCK_APPLICATION_FOR_REVIEW_SQL = "SELECT public.lock_application_for_review(%s::uuid)"
 
 
 ESCALATION_INTERVAL_SECONDS = int(
@@ -92,7 +97,7 @@ def route_settings(
             "route_type": "security_review",
             "required_role": (
                 required_role
-                or "Security/GRC Reviewer"
+                or SECURITY_REVIEWER_ROLE
             ),
             "due_hours": 8,
         }
@@ -103,7 +108,7 @@ def route_settings(
                 "security_remediation_review"
             ),
             "required_role": (
-                "Security/GRC Reviewer"
+                SECURITY_REVIEWER_ROLE
             ),
             "due_hours": 4,
         }
@@ -209,7 +214,7 @@ def escalate_overdue():
 
         for candidate in overdue:
             connection.execute(
-                "SELECT public.lock_application_for_review(%s::uuid)",
+                LOCK_APPLICATION_FOR_REVIEW_SQL,
                 (candidate["application_id"],),
             )
 
@@ -295,11 +300,9 @@ def escalation_worker():
         try:
             escalate_overdue()
 
-        except Exception as exc:
-            logger.error(
-                "Background worker failed: worker=approval_escalation error_type=%s",
-                type(exc).__name__,
-            )
+        except Exception as error:
+            # Exception messages and tracebacks can contain credentials.
+            logger.error("Background worker failed: worker=approval_escalation error=%s", type(error).__name__)
             failed = True
 
         else:
@@ -608,6 +611,7 @@ def escalations():
 @app.post(
     "/applications/{application_id}/route",
     status_code=201,
+    responses={409: {"description": 'Application state conflict'}},
 )
 def route_application(
     application_id: UUID,
@@ -619,7 +623,7 @@ def route_application(
         # the narrowly granted function to acquire the same application lock
         # used by API writers; do not grant this service application writes.
         connection.execute(
-            "SELECT public.lock_application_for_review(%s::uuid)", (application_id,),
+            LOCK_APPLICATION_FOR_REVIEW_SQL, (application_id,),
         )
         current = connection.execute(
             "SELECT governance_status FROM applications WHERE id=%s",
@@ -788,12 +792,13 @@ def route_application(
 
 
 @app.post(
-    "/approvals/{approval_id}/decision"
+    "/approvals/{approval_id}/decision",
+    responses={404: {"description": 'Approval request not found'}, 409: {"description": 'Approval state conflict'}},
 )
 def record_decision(
     approval_id: UUID,
     payload: HumanDecision,
-    authorization: str | None = Header(default=None),
+    authorization: Annotated[str | None, Header()] = None,
 ):
     now = datetime.now(timezone.utc)
 
@@ -803,9 +808,9 @@ def record_decision(
             "SELECT application_id FROM approval_requests WHERE id=%s", (approval_id,),
         ).fetchone()
         if not target:
-            raise HTTPException(404, "Approval request not found.")
+            raise HTTPException(404, APPROVAL_NOT_FOUND)
         connection.execute(
-            "SELECT public.lock_application_for_review(%s::uuid)", (target["application_id"],),
+            LOCK_APPLICATION_FOR_REVIEW_SQL, (target["application_id"],),
         )
         current = connection.execute(
             "SELECT * FROM applications WHERE id=%s", (target["application_id"],),
@@ -822,7 +827,7 @@ def record_decision(
         if not approval:
             raise HTTPException(
                 status_code=404,
-                detail="Approval request not found.",
+                detail=APPROVAL_NOT_FOUND,
             )
 
         actor = payload.actor
@@ -832,7 +837,7 @@ def record_decision(
                 "security_review", "security_remediation_review"
             )
             or approval["required_role"] in (
-                "Security/GRC Reviewer", "Senior Security/GRC Reviewer"
+                SECURITY_REVIEWER_ROLE, "Senior Security/GRC Reviewer"
             )
         ):
             try:
@@ -1019,7 +1024,7 @@ def approval_training_gate(
         if not approval:
             raise HTTPException(
                 status_code=404,
-                detail="Approval request not found.",
+                detail=APPROVAL_NOT_FOUND,
             )
 
         gate = get_training_gate(

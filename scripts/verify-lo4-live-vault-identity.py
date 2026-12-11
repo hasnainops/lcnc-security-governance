@@ -14,6 +14,8 @@ import uuid
 from pathlib import Path
 from urllib.request import Request, urlopen
 
+VAULT_JSON_FLAG = "-format=json"
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -103,10 +105,8 @@ def main():
     endpoint = port_result.stdout.strip().splitlines()[0]
     port = int(endpoint.rsplit(":", 1)[1])
 
-    with socket.create_connection(
-        ("127.0.0.1", port), timeout=5
-    ):
-        pass
+    with socket.create_connection(("127.0.0.1", port), timeout=5) as connection:
+        connection.getpeername()
 
     address = f"http://127.0.0.1:{port}"
     os.environ["VAULT_ADDR"] = address
@@ -131,7 +131,7 @@ def main():
     try:
         users = json.loads(
             docker_vault(
-                "list", "-format=json", "auth/userpass/users"
+                "list", VAULT_JSON_FLAG, "auth/userpass/users"
             )
         )
 
@@ -160,7 +160,7 @@ def main():
 
             login = json.loads(
                 docker_vault(
-                    "write", "-format=json",
+                    "write", VAULT_JSON_FLAG,
                     f"auth/userpass/login/{username}",
                     f"password={password}",
                 )
@@ -259,8 +259,8 @@ def main():
                     method="POST",
                 )
 
-                with urlopen(request, timeout=5):
-                    pass
+                with urlopen(request, timeout=5) as response:
+                    response.read(1)
 
             except Exception:
                 try:
@@ -298,14 +298,14 @@ def main():
         try:
             remaining_users = json.loads(
                 docker_vault(
-                    "list", "-format=json",
+                    "list", VAULT_JSON_FLAG,
                     "auth/userpass/users",
                 )
             )
 
             remaining_entities = json.loads(
                 docker_vault(
-                    "list", "-format=json",
+                    "list", VAULT_JSON_FLAG,
                     "identity/entity/id",
                 )
             )

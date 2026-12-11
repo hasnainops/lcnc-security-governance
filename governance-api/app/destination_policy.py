@@ -126,38 +126,47 @@ def _trust(host, addresses, policy):
                   else "destination_outside_verified_boundary")
 
 
+def _cached_decisions(cached, observation_id, fingerprint, policy, now):
+    try:
+        evaluated_at = datetime.fromisoformat(cached.get("evaluated_at", ""))
+        return (cached.get("source_observation_id") == str(observation_id)
+                and cached.get("policy_sha256") == policy["policy_sha256"]
+                and cached.get("observation_fingerprint") == fingerprint
+                and now - timedelta(minutes=3) <= evaluated_at <= now)
+    except (ValueError, TypeError):
+        return False
+
+
+def _resolve_connector_decisions(observation, policy):
+    hosts = {c.destination.host for c in observation.connectors
+             if c.destination_state == "observed"} if observation.collection_complete else set()
+    answers = resolve_hosts(hosts)
+    decisions = []
+    for connector in sorted(observation.connectors, key=lambda c: c.connector_id):
+        host = connector.destination.host if connector.destination is not None else None
+        addresses = answers.get(host, [])
+        if not observation.collection_complete:
+            trust, reason = None, "collection_incomplete"
+        elif connector.destination_state != "observed":
+            trust, reason = None, "destination_" + connector.destination_state
+        else:
+            trust, reason = _trust(host, addresses, policy)
+        decisions.append({"connector_id": connector.connector_id, "host": host,
+                          "resolved_addresses": addresses, "trust": trust, "reason": reason})
+    return decisions
+
+
 def assemble_governed_features(observation, observation_id, *,
                                verified_changes_24h=None, cached_evidence=None):
     policy = load_policy()
     now = datetime.now(timezone.utc)
     fingerprint = observation_fingerprint(observation)
     cached = cached_evidence if isinstance(cached_evidence, dict) else {}
-    try:
-        evaluated_at = datetime.fromisoformat(cached.get("evaluated_at", ""))
-        reusable = (cached.get("source_observation_id") == str(observation_id)
-                    and cached.get("policy_sha256") == policy["policy_sha256"]
-                    and cached.get("observation_fingerprint") == fingerprint
-                    and now - timedelta(minutes=3) <= evaluated_at <= now)
-    except (ValueError, TypeError):
-        reusable = False
+    reusable = _cached_decisions(cached, observation_id, fingerprint, policy, now)
     if reusable:
         decisions = cached["connector_decisions"]
     else:
-        hosts = {c.destination.host for c in observation.connectors
-                 if c.destination_state == "observed"} if observation.collection_complete else set()
-        answers = resolve_hosts(hosts)
-        decisions = []
-        for connector in sorted(observation.connectors, key=lambda c: c.connector_id):
-            host = connector.destination.host if connector.destination is not None else None
-            addresses = answers.get(host, [])
-            if not observation.collection_complete:
-                trust, reason = None, "collection_incomplete"
-            elif connector.destination_state != "observed":
-                trust, reason = None, "destination_" + connector.destination_state
-            else:
-                trust, reason = _trust(host, addresses, policy)
-            decisions.append({"connector_id": connector.connector_id, "host": host,
-                              "resolved_addresses": addresses, "trust": trust, "reason": reason})
+        decisions = _resolve_connector_decisions(observation, policy)
     trust = {d["connector_id"]: d["trust"] for d in decisions}
     result = assemble_features(observation, destination_trust=trust,
                                verified_changes_24h=verified_changes_24h)

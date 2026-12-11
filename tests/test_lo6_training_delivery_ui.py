@@ -4,6 +4,7 @@ import ast
 from copy import deepcopy
 from html.parser import HTMLParser
 from pathlib import Path
+from typing import Annotated
 from uuid import UUID, uuid4
 
 from fastapi import FastAPI, Header, HTTPException
@@ -120,6 +121,7 @@ def test_catalog_route_enforces_owner_credential():
     namespace = {
         "UUID": UUID,
         "Header": Header,
+        "Annotated": Annotated,
         "TRAINING_CATALOG": catalog,
         "verify_training_owner": verify,
     }

@@ -550,15 +550,12 @@ def evaluate_dynamic_compliance(
         or "not_assessed"
     ).lower()
 
-    reviewed_release = (
-        current_reviewed_release(
-            application,
-            **({"connection": connection}
-               if connection is not None else {}),
-        )
-        if governance_state == "pending_review"
-        else None
-    )
+    reviewed_release = None
+    if governance_state == "pending_review":
+        if connection is None:
+            reviewed_release = current_reviewed_release(application)
+        else:
+            reviewed_release = current_reviewed_release(application, connection=connection)
 
     if reviewed_release:
         governance_control_status = "pass"

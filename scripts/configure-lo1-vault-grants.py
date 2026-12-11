@@ -4,6 +4,9 @@ import json
 from pathlib import Path
 import subprocess
 
+VAULT_JSON_FLAG = "-format=json"
+GOVERNANCE_API_ROLE_PATH = "database/roles/governance-api"
+
 
 ROOT = Path(__file__).resolve().parents[1]
 GRANTS = (
@@ -23,7 +26,7 @@ def vault(*args, payload=None):
     )
     if result.returncode:
         raise RuntimeError("Vault operation failed")
-    return json.loads(result.stdout) if "-format=json" in args else None
+    return json.loads(result.stdout) if VAULT_JSON_FLAG in args else None
 
 
 def updated_role(data):
@@ -45,11 +48,11 @@ def updated_role(data):
 
 
 def main():
-    original = vault("read", "-format=json", "database/roles/governance-api")["data"]
+    original = vault("read", VAULT_JSON_FLAG, GOVERNANCE_API_ROLE_PATH)["data"]
     payload = updated_role(original)
     if payload["creation_statements"] != original["creation_statements"]:
-        vault("write", "database/roles/governance-api", "-", payload=payload)
-    saved = vault("read", "-format=json", "database/roles/governance-api")["data"]
+        vault("write", GOVERNANCE_API_ROLE_PATH, "-", payload=payload)
+    saved = vault("read", VAULT_JSON_FLAG, GOVERNANCE_API_ROLE_PATH)["data"]
     if saved["creation_statements"] != payload["creation_statements"]:
         raise RuntimeError("Role verification failed")
     if any(saved.get(key) != value for key, value in original.items() if key != "creation_statements"):

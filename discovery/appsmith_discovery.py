@@ -301,8 +301,9 @@ def extract_page_field_evidence(page_data: dict):
             return None
 
         if not re.fullmatch(
-            r"[A-Za-z][A-Za-z0-9_]{0,63}",
+            r"[A-Za-z]\w{0,63}",
             value,
+            flags=re.ASCII,
         ):
             return None
 
@@ -497,8 +498,9 @@ def aggregate_page_field_evidence(
             if (
                 not isinstance(identifier, str)
                 or not re.fullmatch(
-                    r"[A-Za-z][A-Za-z0-9_]{0,63}",
+                    r"[A-Za-z]\w{0,63}",
                     identifier,
+                    flags=re.ASCII,
                 )
             ):
                 raise RuntimeError(

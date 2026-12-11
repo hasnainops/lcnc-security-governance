@@ -1,3 +1,4 @@
+from typing import Annotated
 from uuid import UUID, uuid4
 
 from fastapi import FastAPI, Header, HTTPException, status
@@ -338,12 +339,13 @@ def evaluate_application_transfer(
 
 
 @app.post(
-    "/applications/{application_id}/controlled-egress"
+    "/applications/{application_id}/controlled-egress",
+    responses={403: {"description": 'Controlled egress denied'}},
 )
 def execute_application_controlled_egress(
     application_id: UUID,
     payload: ControlledEgressRequest,
-    authorization: str | None = Header(default=None),
+    authorization: Annotated[str | None, Header()] = None,
 ):
     """Authorize the caller before evaluating or executing egress."""
 
@@ -435,12 +437,13 @@ from .access_identity import (
 
 
 @app.post(
-    "/applications/{application_id}/authorize"
+    "/applications/{application_id}/authorize",
+    responses={403: {"description": 'Authorization denied'}},
 )
 def authorize_application_action(
     application_id: UUID,
     payload: AccessRequest,
-    authorization: str | None = Header(default=None),
+    authorization: Annotated[str | None, Header()] = None,
 ):
     try:
         principal = verified_access_principal(
@@ -555,7 +558,7 @@ from .training import (
 def complete_application_training(
     application_id: UUID,
     payload: TrainingCompletionRequest,
-    authorization: str | None = Header(default=None),
+    authorization: Annotated[str | None, Header()] = None,
 ):
     return complete_training(
         application_id,
@@ -569,7 +572,7 @@ def complete_application_training(
 )
 def get_application_training_assignments(
     application_id: UUID,
-    authorization: str | None = Header(default=None),
+    authorization: Annotated[str | None, Header()] = None,
 ):
     # Hold credential and application locks through retrieval.
     with verified_training_read(
@@ -596,11 +599,12 @@ def get_application_training_assignments(
 
 
 @app.post(
-    "/applications/{application_id}/training/automation/run"
+    "/applications/{application_id}/training/automation/run",
+    responses={403: {"description": 'Training automation denied'}},
 )
 def run_application_training_automation(
     application_id: UUID,
-    authorization: str | None = Header(default=None),
+    authorization: Annotated[str | None, Header()] = None,
 ):
     # Manual assignment automation is a privileged operation.
     # Internal governance workflows call the training service
@@ -652,7 +656,7 @@ def get_application_training_status(
 )
 def get_application_training_catalog(
     application_id: UUID,
-    authorization: str | None = Header(default=None),
+    authorization: Annotated[str | None, Header()] = None,
 ):
     # Authenticate before returning developer training content.
     verify_training_owner(
@@ -678,7 +682,7 @@ def get_application_training_catalog(
 )
 def get_application_training_status_detail(
     application_id: UUID,
-    authorization: str | None = Header(default=None),
+    authorization: Annotated[str | None, Header()] = None,
 ):
     with verified_training_read(
         application_id, authorization

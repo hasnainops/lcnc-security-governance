@@ -24,6 +24,41 @@ def _request(method, path, **kwargs):
     return response.json()
 
 
+def _valid_model_identity(identity):
+    return (
+        isinstance(identity.get('model_version'), str)
+        and isinstance(identity.get('model_sha256'), str)
+        and len(identity['model_sha256']) == 64
+    )
+
+
+def _valid_snapshot_result(result, identity):
+    return (
+        result.get('analysis_type') == 'configuration-snapshot'
+        and result.get('authority') == 'advisory'
+        and result.get('model_version') == identity['model_version']
+        and result.get('model_sha256') == identity['model_sha256']
+        and result.get('features_evaluated') == list(NAMES)
+        and type(result.get('anomalous')) is bool
+        and type(result.get('raw_decision_score')) in (float, int)
+        and math.isfinite(result['raw_decision_score'])
+    )
+
+
+def _previous_snapshot_evidence(previous):
+    if not previous or not isinstance(previous['context_signals'], list):
+        return None
+    return next((item.get('snapshot_evidence') for item in previous['context_signals']
+                 if isinstance(item, dict) and 'snapshot_evidence' in item), None)
+
+
+def _snapshot_unchanged(previous, digest, payload, app, identity):
+    prior = _previous_snapshot_evidence(previous)
+    return (isinstance(prior, dict) and prior.get('input_sha256') == digest
+            and previous['features'] == payload and app['ml_anomaly_status'] == 'assessed'
+            and app['ml_model_version'] == identity['model_version'])
+
+
 def assess_snapshot_if_needed(application_id):
     with get_connection() as connection:
         # Serialize source writes and concurrent API replicas while evaluating.
@@ -55,9 +90,7 @@ def assess_snapshot_if_needed(application_id):
                     'pending_reasons': feature_evidence['pending_reasons']}
         try:
             identity = _request(httpx.get, '/snapshot-model')
-            if (not isinstance(identity.get('model_version'), str)
-                or not isinstance(identity.get('model_sha256'), str)
-                or len(identity['model_sha256']) != 64):
+            if not _valid_model_identity(identity):
                 raise ValueError('Invalid model identity')
         except (httpx.HTTPError, ValueError, TypeError, AttributeError):
             return {'action': 'pending', 'reason': 'snapshot_model_unavailable'}
@@ -68,25 +101,12 @@ def assess_snapshot_if_needed(application_id):
         previous = connection.execute('''SELECT * FROM ml_assessments
             WHERE application_id=%s AND analysis_type='configuration-snapshot'
             ORDER BY assessed_at DESC, id DESC LIMIT 1''', (application_id,)).fetchone()
-        prior = None
-        if previous and isinstance(previous['context_signals'], list):
-            prior = next((x.get('snapshot_evidence') for x in previous['context_signals']
-                          if isinstance(x, dict) and 'snapshot_evidence' in x), None)
-        if (isinstance(prior, dict) and prior.get('input_sha256') == digest
-            and previous['features'] == payload and app['ml_anomaly_status'] == 'assessed'
-            and app['ml_model_version'] == identity['model_version']):
+        if _snapshot_unchanged(previous, digest, payload, app, identity):
             return {'action': 'unchanged', 'assessment_id': str(previous['id']),
                     'assessment_scope': 'current_configuration'}
         try:
             result = _request(httpx.post, '/analyze-snapshot', json=payload)
-            if (result.get('analysis_type') != 'configuration-snapshot'
-                or result.get('authority') != 'advisory'
-                or result.get('model_version') != identity['model_version']
-                or result.get('model_sha256') != identity['model_sha256']
-                or result.get('features_evaluated') != list(NAMES)
-                or type(result.get('anomalous')) is not bool
-                or type(result.get('raw_decision_score')) not in (float, int)
-                or not math.isfinite(result['raw_decision_score'])):
+            if not _valid_snapshot_result(result, identity):
                 raise ValueError('Invalid snapshot inference')
         except (httpx.HTTPError, ValueError, TypeError, AttributeError):
             return {'action': 'pending', 'reason': 'snapshot_inference_unavailable'}

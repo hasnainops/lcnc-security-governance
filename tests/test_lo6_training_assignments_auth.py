@@ -4,6 +4,7 @@ from contextlib import contextmanager
 import ast
 import copy
 from pathlib import Path
+from typing import Annotated
 from uuid import UUID, uuid4
 
 import pytest
@@ -229,6 +230,7 @@ def make_client(events):
     namespace = {
         "UUID": UUID,
         "Header": Header,
+        "Annotated": Annotated,
         "verified_training_read": verified_read,
         "get_training_assignments": retrieve,
     }

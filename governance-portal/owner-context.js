@@ -7,7 +7,7 @@
       if (colon < 1) throw new Error("Use field_name: description on each line.");
       const name = line.slice(0, colon).trim();
       const description = line.slice(colon + 1).trim();
-      if (!/^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(name) || !description || description.length > 255) {
+      if (!/^[A-Za-z]\w{0,63}$/.test(name) || !description || description.length > 255) {
         throw new Error("Use a valid field name and a description of 1–255 characters.");
       }
       return { name, description };
@@ -42,10 +42,13 @@
   function render(state) {
     get("classificationStatus").textContent = `Status: ${state.ml_classification_status || "unavailable"}`;
     get("classificationDetails").replaceChildren();
+    let reviewLabel = "Pending assessment";
+    if (state.review_required === true) reviewLabel = "Required";
+    else if (state.review_required === false) reviewLabel = "No additional model review flagged";
     const rows = [
       ["AI suggestion", state.ml_classification_status === "assessed" ? state.suggested_classification : "Awaiting current evidence"],
       ["Confidence", state.ml_classification_status === "assessed" && Number.isFinite(state.confidence) ? `${(state.confidence * 100).toFixed(1)}%` : "—"],
-      ["Human review", state.review_required === true ? "Required" : state.review_required === false ? "No additional model review flagged" : "Pending assessment"],
+      ["Human review", reviewLabel],
       ["Governed classification", state.authoritative_classification || "unknown"],
       ["Assessed at", state.ml_classification_status === "assessed" ? state.classified_at : "—"]
     ];

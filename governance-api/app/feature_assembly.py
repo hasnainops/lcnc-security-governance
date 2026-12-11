@@ -91,6 +91,21 @@ def observation_fingerprint(observation: AppsmithObservation):
 
 
 
+def _comparable_window(window, max_gap):
+    latest = window[-1]
+    for item in window:
+        if not item.collection_complete:
+            return False
+        # Collector upgrades can reveal previously unavailable configuration.
+        if (item.collector_version != latest.collector_version
+            or (item.source, item.external_id) != (latest.source, latest.external_id)):
+            return False
+        if "page_ids" not in item.model_fields_set:
+            return False
+    return all(current.observed_at - previous.observed_at <= max_gap
+               for previous, current in zip(window, window[1:]))
+
+
 def verified_changes_from_history(observations, end_at):
     """Count observed structural transitions over a verified 24h window.
 
@@ -141,23 +156,8 @@ def verified_changes_from_history(observations, end_at):
     if end_at - window[-1].observed_at > max_gap:
         return None
 
-    for item in window:
-        if not item.collection_complete:
-            return None
-        # A collector upgrade can reveal previously unavailable configuration.
-        # That is not proof that the application itself changed.
-        if (item.collector_version != window[-1].collector_version
-            or (item.source, item.external_id) != (window[-1].source, window[-1].external_id)):
-            return None
-
-        # Old observations without page IDs cannot establish
-        # comparable evidence under the expanded fingerprint.
-        if "page_ids" not in item.model_fields_set:
-            return None
-
-    for previous, current in zip(window, window[1:]):
-        if current.observed_at - previous.observed_at > max_gap:
-            return None
+    if not _comparable_window(window, max_gap):
+        return None
 
     changes = 0
 
@@ -262,6 +262,40 @@ def cold_start_witnessed_evidence(observations):
     }
 
 
+def _connector_features(observation, destination_trust):
+    # Actions without connector identities cannot prove zero integrations.
+    if not observation.collection_complete or (
+        not observation.connectors and observation.observed_actions
+    ):
+        return {}
+
+    connectors = observation.connectors
+    values = {"connector_count": len(connectors)}
+    if not connectors:
+        return {**values, "external_integration_count": 0,
+                "unapproved_integration_count": 0, "external_domain_count": 0}
+
+    if destination_trust is None:
+        return values
+    identities = {connector.connector_id for connector in connectors}
+    if (set(destination_trust) != identities
+        or any(connector.destination_state != "observed" for connector in connectors)
+        or any(state not in TRUST_STATES for state in destination_trust.values())):
+        return values
+
+    external = [connector for connector in connectors
+                if destination_trust[connector.connector_id] in {
+                    "approved_external", "unapproved_external", "external_unknown_approval"}]
+    values["external_integration_count"] = len(external)
+    if all(destination_trust[connector.connector_id] != "external_unknown_approval"
+           for connector in external):
+        values["unapproved_integration_count"] = sum(
+            destination_trust[connector.connector_id] == "unapproved_external"
+            for connector in external)
+    values["external_domain_count"] = len({connector.destination.host for connector in external})
+    return values
+
+
 def assemble_features(
     observation: AppsmithObservation,
     *,
@@ -277,53 +311,8 @@ def assemble_features(
     coverage and must not represent polling-cycle counts.
     """
 
-    values = {name: None for name in FEATURE_NAMES}
-
-    # An empty connector list is not proof of zero integrations
-    # when action evidence exists without connector identities.
-    if (
-        observation.collection_complete
-        and (observation.connectors or not observation.observed_actions)
-    ):
-        connectors = observation.connectors
-        values["connector_count"] = len(connectors)
-
-        # An exhaustive empty connector collection proves zero.
-        if not connectors:
-            values["external_integration_count"] = 0
-            values["unapproved_integration_count"] = 0
-            values["external_domain_count"] = 0
-
-        elif destination_trust is not None:
-            identities = {c.connector_id for c in connectors}
-
-            if (
-                set(destination_trust) == identities
-                and all(
-                    c.destination_state == "observed"
-                    for c in connectors
-                )
-                and all(
-                    state in TRUST_STATES
-                    for state in destination_trust.values()
-                )
-            ):
-                external = [
-                    c for c in connectors
-                    if destination_trust[c.connector_id]
-                    in {"approved_external", "unapproved_external", "external_unknown_approval"}
-                ]
-
-                values["external_integration_count"] = len(external)
-                if all(destination_trust[c.connector_id] != "external_unknown_approval"
-                       for c in external):
-                    values["unapproved_integration_count"] = sum(
-                        destination_trust[c.connector_id] == "unapproved_external"
-                        for c in external
-                    )
-                values["external_domain_count"] = len({
-                    c.destination.host for c in external
-                })
+    values = dict.fromkeys(FEATURE_NAMES)
+    values.update(_connector_features(observation, destination_trust))
 
     if verified_changes_24h is not None:
         if (

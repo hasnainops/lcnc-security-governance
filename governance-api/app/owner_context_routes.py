@@ -1,3 +1,4 @@
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Header
@@ -11,7 +12,7 @@ router = APIRouter()
 
 @router.post("/applications/{application_id}/owner-context")
 def submit_owner_context(application_id: UUID, payload: OwnerContextRequest,
-                         authorization: str | None = Header(default=None)):
+                         authorization: Annotated[str | None, Header()] = None):
     declaration = save_owner_context(application_id, payload, authorization)
     # The declaration commits independently; retryable ML failures do not lose it.
     classification = classify_if_needed(application_id)

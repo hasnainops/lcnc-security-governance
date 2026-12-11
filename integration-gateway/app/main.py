@@ -223,7 +223,7 @@ def _validate_dlp_result(document):
     return document
 
 
-@app.post("/evaluate-transfer")
+@app.post("/evaluate-transfer", responses={502: {"description": 'Upstream transfer failed'}})
 def evaluate(payload: TransferRequest):
     TRANSFER_REQUESTS.inc()
 

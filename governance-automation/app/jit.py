@@ -1,3 +1,4 @@
+from typing import Annotated
 import logging
 import os
 
@@ -223,11 +224,9 @@ def jit_expiry_worker():
         try:
             expire_grants()
 
-        except Exception as exc:
-            logger.error(
-                "Background worker failed: worker=jit_expiry error_type=%s",
-                type(exc).__name__,
-            )
+        except Exception as error:
+            # Exception messages and tracebacks can contain credentials.
+            logger.error("Background worker failed: worker=jit_expiry error=%s", type(error).__name__)
             failed = True
 
         else:
@@ -256,10 +255,11 @@ def stop_jit_expiry_worker():
 @jit_router.post(
     "/requests",
     status_code=201,
+    responses={403: {"description": 'Privilege request denied'}},
 )
 def create_privilege_request(
     payload: PrivilegeRequestCreate,
-    authorization: str | None = Header(default=None),
+    authorization: Annotated[str | None, Header()] = None,
 ):
     try:
         principal = verified_access_principal(authorization)
@@ -365,7 +365,7 @@ def list_privilege_requests(
         ge=1,
         le=500,
     ),
-    authorization: str | None = Header(default=None),
+    authorization: Annotated[str | None, Header()] = None,
 ):
     _verified_jit_actor(authorization, None)
 
@@ -391,12 +391,13 @@ def list_privilege_requests(
 
 
 @jit_router.post(
-    "/requests/{request_id}/decision"
+    "/requests/{request_id}/decision",
+    responses={403: {"description": 'Review denied'}, 409: {"description": 'Request state conflict'}},
 )
 def decide_privilege_request(
     request_id: UUID,
     payload: PrivilegeDecision,
-    authorization: str | None = Header(default=None),
+    authorization: Annotated[str | None, Header()] = None,
 ):
     actor = _verified_jit_actor(authorization, payload.actor)
 
@@ -577,7 +578,7 @@ def decide_privilege_request(
 @jit_router.get("/grants")
 def list_privilege_grants(
     active_only: bool = False,
-    authorization: str | None = Header(default=None),
+    authorization: Annotated[str | None, Header()] = None,
 ):
     _verified_jit_actor(authorization, None)
 
@@ -618,12 +619,12 @@ def list_privilege_grants(
     }
 
 
-@jit_router.get("/check")
+@jit_router.get("/check", responses={403: {"description": 'Privilege check denied'}})
 def check_privilege(
     application_id: UUID,
     subject_id: str,
     action: str,
-    authorization: str | None = Header(default=None),
+    authorization: Annotated[str | None, Header()] = None,
 ):
     try:
         principal = verified_access_principal(authorization)
@@ -672,12 +673,13 @@ def check_privilege(
 
 
 @jit_router.post(
-    "/grants/{grant_id}/revoke"
+    "/grants/{grant_id}/revoke",
+    responses={409: {"description": 'Grant state conflict'}},
 )
 def revoke_privilege_grant(
     grant_id: UUID,
     payload: PrivilegeRevocation,
-    authorization: str | None = Header(default=None),
+    authorization: Annotated[str | None, Header()] = None,
 ):
     _verified_jit_actor(authorization, payload.actor)
 
@@ -756,7 +758,7 @@ def revoke_privilege_grant(
 
 @jit_router.post("/expire/run")
 def run_expiry(
-    authorization: str | None = Header(default=None),
+    authorization: Annotated[str | None, Header()] = None,
 ):
     _verified_jit_actor(authorization, None)
 
