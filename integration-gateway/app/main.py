@@ -124,19 +124,7 @@ def metrics():
     )
 
 
-def _validate_dlp_result(document):
-    """Reject incomplete or inconsistent DLP inspection evidence."""
-
-    if not isinstance(document, dict):
-        raise ValueError("DLP response must be an object")
-
-    engine_version = document.get("engine_version")
-    sensitive = document.get("sensitive_data_detected")
-    finding_count = document.get("finding_count")
-    highest = document.get("highest_sensitivity")
-    detected_types = document.get("detected_types")
-    findings = document.get("findings")
-
+def _validate_dlp_header(engine_version, sensitive, finding_count, detected_types, findings):
     if (
         not isinstance(engine_version, str)
         or not engine_version.strip()
@@ -170,6 +158,8 @@ def _validate_dlp_result(document):
     if len(findings) != finding_count:
         raise ValueError("DLP finding count mismatch")
 
+
+def _validate_dlp_findings(findings):
     sensitivity_rank = {
         "confidential": 2,
         "restricted": 3,
@@ -210,6 +200,25 @@ def _validate_dlp_result(document):
             > sensitivity_rank[actual_highest]
         ):
             actual_highest = sensitivity
+
+    return actual_types, actual_highest
+
+
+def _validate_dlp_result(document):
+    """Reject incomplete or inconsistent DLP inspection evidence."""
+
+    if not isinstance(document, dict):
+        raise ValueError("DLP response must be an object")
+
+    engine_version = document.get("engine_version")
+    sensitive = document.get("sensitive_data_detected")
+    finding_count = document.get("finding_count")
+    highest = document.get("highest_sensitivity")
+    detected_types = document.get("detected_types")
+    findings = document.get("findings")
+
+    _validate_dlp_header(engine_version, sensitive, finding_count, detected_types, findings)
+    actual_types, actual_highest = _validate_dlp_findings(findings)
 
     if sensitive != bool(findings):
         raise ValueError("Inconsistent DLP detection flag")

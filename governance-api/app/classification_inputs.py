@@ -36,8 +36,7 @@ def digest(value):
     ).hexdigest()
 
 
-def build_classification_inputs(application, context, observation_row, now=None):
-    now = now or datetime.now(timezone.utc)
+def _validated_sources(application, context, observation_row, now):
     if application.get("platform") != "appsmith":
         raise InputsPending("platform_outside_appsmith_scope")
     if context is None:
@@ -60,12 +59,14 @@ def build_classification_inputs(application, context, observation_row, now=None)
         raise InputsPending("observation_timestamp_in_future")
     if age > OBSERVATION_MAX_AGE_SECONDS:
         raise InputsPending("appsmith_observation_stale")
+    return declared, observation
 
+
+def _field_summary(declared, observation, review_reasons):
     fields = sorted(declared.data_fields, key=lambda field: field.name.casefold())
     field_text = "; ".join(
         f"{field.name}: {field.description}" for field in fields
     )
-    review_reasons = []
     field_evidence = observation.data_field_evidence
     observed_fields = sorted(field_evidence.field_identifiers) if field_evidence else []
     # Provenance labels belong in source_evidence, not the trained model's text.
@@ -86,7 +87,10 @@ def build_classification_inputs(application, context, observation_row, now=None)
         review_reasons.append("observed_fields_outside_declared_schema")
     if not observation.collection_complete:
         review_reasons.append("connector_collection_partial")
+    return fields, field_text, field_evidence, observed_fields
 
+
+def _destination_summary(observation, review_reasons):
     destinations = sorted({
         f"{item.destination.scheme}://{item.destination.host}"
         + (f":{item.destination.port}" if item.destination.port else "")
@@ -107,6 +111,17 @@ def build_classification_inputs(application, context, observation_row, now=None)
         connector_text = "Appsmith integration evidence is incomplete; destinations are unresolved."
     if not observation.connectors and observation.observed_actions:
         review_reasons.append("action_destinations_without_connector_identity")
+    return destinations, connector_text
+
+
+def build_classification_inputs(application, context, observation_row, now=None):
+    now = now or datetime.now(timezone.utc)
+    declared, observation = _validated_sources(application, context, observation_row, now)
+    review_reasons = []
+    fields, field_text, field_evidence, observed_fields = _field_summary(
+        declared, observation, review_reasons
+    )
+    destinations, connector_text = _destination_summary(observation, review_reasons)
     payload = {
         "application_name": application["name"],
         "business_purpose": declared.business_purpose,
