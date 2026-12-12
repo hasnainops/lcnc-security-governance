@@ -1,4 +1,5 @@
 import os
+import re
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
@@ -181,6 +182,72 @@ def verified_proxy_denial(application, access, now=None):
     )
 
 
+def verified_proxy_publish(application, access, governance, observation, now=None):
+    """Require a current approved release and a completed upstream publish."""
+    if not access or not governance or not observation:
+        return False
+    from .appsmith_publish import VERSION
+
+    digest = access.get("preflight_release_sha256")
+    evidence = governance.get("source_evidence") or {}
+    payload = observation.get("payload") or {}
+    verified = access.get("proxy_publish_verified_at")
+    evaluated = access.get("evaluated_at")
+    now = now or datetime.now(timezone.utc)
+    if not all(isinstance(value, datetime) and value.tzinfo is not None
+               for value in (verified, evaluated)):
+        return False
+    return bool(
+        str(application.get("platform", "")).lower() == "appsmith"
+        and str(access.get("application_id")) == str(application.get("id"))
+        and access.get("subject_id") == "appsmith-proxy"
+        and access.get("role") == "service"
+        and access.get("requested_action") == "publish_preflight"
+        and access.get("allowed") is True
+        and access.get("decision") == "allow"
+        and access.get("policy_version") == VERSION
+        and access.get("proxy_publish_http_status") == 200
+        and access.get("registration_status") == application.get("registration_status")
+        and access.get("data_classification") == application.get("data_classification")
+        and str(access.get("preflight_governance_decision_id")) == str(governance.get("id"))
+        and application.get("governance_decided_at") == governance.get("created_at")
+        and isinstance(digest, str) and re.fullmatch(r"[0-9a-f]{64}", digest) is not None
+        and evidence.get("manifest_version") == "appsmith-release-manifest-v1"
+        and evidence.get("release_sha256") == digest
+        and payload.get("release_sha256") == digest
+        and payload.get("manifest_version") == "appsmith-release-manifest-v1"
+        and evaluated <= verified <= now
+        and timedelta(0) <= now - verified <= timedelta(hours=24)
+        and timedelta(0) <= verified - evaluated <= timedelta(minutes=2)
+    )
+
+
+def completed_publish_access(application, latest, completed, governance, observation, now=None):
+    """Accept a completed publish despite a second allow preflight in that request."""
+    if verified_proxy_publish(application, latest, governance, observation, now):
+        return latest
+    if not verified_proxy_publish(application, completed, governance, observation, now):
+        return None
+    if not latest:
+        return None
+    if not (
+        latest.get("requested_action") == "publish_preflight"
+        and latest.get("allowed") is True
+        and latest.get("decision") == "allow"
+        and latest.get("policy_version") == completed.get("policy_version")
+        and latest.get("subject_id") == completed.get("subject_id")
+        and latest.get("role") == completed.get("role")
+        and latest.get("application_id") == completed.get("application_id")
+        and latest.get("preflight_release_sha256") == completed.get("preflight_release_sha256")
+        and latest.get("preflight_governance_decision_id")
+            == completed.get("preflight_governance_decision_id")
+        and completed["evaluated_at"] <= latest["evaluated_at"]
+            <= completed["proxy_publish_verified_at"]
+    ):
+        return None
+    return completed
+
+
 def evaluate_dynamic_compliance(
     application_id: UUID,
     *,
@@ -224,6 +291,25 @@ def evaluate_dynamic_compliance(
             ORDER BY evaluated_at DESC
             LIMIT 1;
             """,
+            (application_id,),
+        ).fetchone()
+
+        completed_publish = db_connection.execute(
+            """SELECT * FROM access_decisions
+               WHERE application_id = %s AND proxy_publish_http_status = 200
+               ORDER BY proxy_publish_verified_at DESC LIMIT 1""",
+            (application_id,),
+        ).fetchone()
+
+        latest_governance = db_connection.execute(
+            """SELECT id, created_at, source_evidence FROM governance_decisions
+               WHERE application_id = %s ORDER BY created_at DESC, id DESC LIMIT 1""",
+            (application_id,),
+        ).fetchone()
+        latest_observation = db_connection.execute(
+            """SELECT payload FROM discovery_observations
+               WHERE application_id = %s AND source = 'appsmith'
+               ORDER BY observed_at DESC, received_at DESC LIMIT 1""",
             (application_id,),
         ).fetchone()
 
@@ -498,7 +584,22 @@ def evaluate_dynamic_compliance(
     )
 
     # CTRL-06 — OPA authorization
-    if verified_proxy_denial(application, latest_access):
+    publish_access = completed_publish_access(
+        application, latest_access, completed_publish,
+        latest_governance, latest_observation,
+    )
+    if publish_access:
+        access_status = "pass"
+        access_evidence = (
+            "OPA-backed Appsmith publication completed through the governance proxy; "
+            f"decision={publish_access['id']}; "
+            f"release_sha256={publish_access['preflight_release_sha256']}; "
+            f"upstream_http_status={publish_access['proxy_publish_http_status']}; "
+            f"verified_at={publish_access['proxy_publish_verified_at'].isoformat()}."
+        )
+        access_remediation = None
+
+    elif verified_proxy_denial(application, latest_access):
         access_status = "pass"
         access_evidence = (
             "OPA-backed publication denial verified at the "

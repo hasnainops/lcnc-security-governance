@@ -315,11 +315,14 @@ def check_publish(external_id, *, record_receipt=True, connection=None):
         # or of native user authentication. Existing CTRL-06 stays not_assessed.
         connection.execute("""INSERT INTO access_decisions
             (id,application_id,subject_id,role,requested_action,allowed,decision,reasons,
-             registration_status,data_classification,policy_version)
-            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+             registration_status,data_classification,policy_version,
+             preflight_governance_decision_id,preflight_release_sha256)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
             (receipt_id, app["id"], "appsmith-proxy", "service", "publish_preflight",
              allowed, "allow" if allowed else "deny", Jsonb(reasons),
-             app.get("registration_status") or "unknown", app.get("data_classification") or "unknown", VERSION))
+             app.get("registration_status") or "unknown", app.get("data_classification") or "unknown", VERSION,
+             decision["id"] if allowed else None,
+             decision["source_evidence"]["release_sha256"] if allowed else None))
         report = {"allowed": allowed, "reasons": reasons, "decision_id": str(receipt_id),
                   "application_id": str(app["id"]),
                   "observation_id": str(source["id"]) if source else None,

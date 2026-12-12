@@ -65,6 +65,76 @@ def test_proxy_enforcement_evidence(changes, expected):
     ) is expected
 
 
+@pytest.mark.parametrize("changes,expected", [
+    ({}, True),
+    ({"proxy_publish_http_status": 204}, False),
+    ({"proxy_publish_http_status": 403}, False),
+    ({"proxy_publish_verified_at": None}, False),
+    ({"preflight_release_sha256": "b" * 64}, False),
+    ({"preflight_governance_decision_id": uuid4()}, False),
+    ({"allowed": False}, False),
+    ({"evaluated_at": NOW - timedelta(minutes=10)}, False),
+])
+def test_completed_publish_evidence(changes, expected):
+    digest = "a" * 64
+    governance_id = uuid4()
+    created_at = NOW - timedelta(minutes=1)
+    app = {**APPLICATION, "platform": "appsmith", "governance_decided_at": created_at}
+    receipt = {
+        **RECEIPT,
+        "allowed": True, "decision": "allow",
+        "preflight_governance_decision_id": governance_id,
+        "preflight_release_sha256": digest,
+        "proxy_publish_verified_at": NOW,
+        "proxy_publish_http_status": 200,
+        **changes,
+    }
+    governance = {
+        "id": governance_id, "created_at": created_at,
+        "source_evidence": {"manifest_version": "appsmith-release-manifest-v1",
+                            "release_sha256": digest},
+    }
+    observation = {"payload": {"manifest_version": "appsmith-release-manifest-v1",
+                               "release_sha256": digest}}
+    assert dynamic_compliance.verified_proxy_publish(
+        app, receipt, governance, observation, NOW
+    ) is expected
+
+
+def test_second_preflight_does_not_hide_completed_publish():
+    digest = "a" * 64
+    governance_id = uuid4()
+    created_at = NOW - timedelta(minutes=1)
+    app = {**APPLICATION, "platform": "appsmith", "governance_decided_at": created_at}
+    completed = {
+        **RECEIPT, "allowed": True, "decision": "allow",
+        "preflight_governance_decision_id": governance_id,
+        "preflight_release_sha256": digest,
+        "proxy_publish_verified_at": NOW,
+        "proxy_publish_http_status": 200,
+    }
+    governance = {"id": governance_id, "created_at": created_at,
+                  "source_evidence": {"manifest_version": "appsmith-release-manifest-v1",
+                                      "release_sha256": digest}}
+    observation = {"payload": {"manifest_version": "appsmith-release-manifest-v1",
+                               "release_sha256": digest}}
+    second = {**completed, "id": uuid4(),
+              "evaluated_at": NOW - timedelta(milliseconds=25),
+              "proxy_publish_verified_at": None, "proxy_publish_http_status": None}
+    assert dynamic_compliance.completed_publish_access(
+        app, second, completed, governance, observation, NOW
+    ) == completed
+    for change in (
+        {"allowed": False},
+        {"preflight_release_sha256": "b" * 64},
+        {"preflight_governance_decision_id": uuid4()},
+        {"evaluated_at": NOW + timedelta(seconds=1)},
+    ):
+        assert dynamic_compliance.completed_publish_access(
+            app, {**second, **change}, completed, governance, observation, NOW
+        ) is None
+
+
 @pytest.mark.parametrize(
     "changes,expected",
     [
