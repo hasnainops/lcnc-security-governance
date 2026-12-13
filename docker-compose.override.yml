@@ -11,17 +11,17 @@ services:
     image: "lcnc-discovery-arc-f21-candidate:20261125T134034Z"
     pull_policy: never
   governance-api-a:
-    image: "lcnc-governance-api-riskmetrics:20261209"
+    image: "lcnc-governance-api-reviewrecord:20261213"
     pull_policy: never
     environment:
       LCNC_APPSMITH_DRAFT_CREATE_ENABLED: "true"
   governance-api-b:
-    image: "lcnc-governance-api-riskmetrics:20261209"
+    image: "lcnc-governance-api-reviewrecord:20261213"
     pull_policy: never
     environment:
       LCNC_APPSMITH_DRAFT_CREATE_ENABLED: "true"
   governance-portal:
-    image: "lcnc-governance-portal-findings-verified:20261207"
+    image: "lcnc-governance-portal-reviewrecord:20261213"
     pull_policy: never
   grafana:
     image: "grafana/grafana@sha256:ab5cb380e3ff3172d6c8bd2e7cfd31cce977d2881b260e1f5bc089bf0b759b43"
