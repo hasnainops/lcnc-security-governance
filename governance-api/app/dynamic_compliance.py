@@ -777,6 +777,14 @@ def evaluate_dynamic_compliance(
         "assessment_version": (
             "dynamic-compliance-v1"
         ),
+        "review_resolution": (
+            {
+                "status": "reviewed",
+                "decision": "approved",
+                "governance_decision_id": reviewed_release["governance_decision_id"],
+            }
+            if reviewed_release else None
+        ),
         "overall_status": overall_status,
         "summary": summary,
         "controls": controls,

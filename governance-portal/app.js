@@ -263,9 +263,9 @@ async function loadApplications() {
 }
 
 
-function renderDetail(label, value) {
+function renderDetail(label, value, id = "") {
   return `
-    <div class="detail-item">
+    <div class="detail-item"${id ? ` id="${escapeHtml(id)}"` : ""}>
       <strong>${escapeHtml(label)}</strong>
       ${escapeHtml(value ?? "Unknown")}
     </div>
@@ -359,7 +359,14 @@ async function loadHistory(applicationId) {
       ) +
       renderDetail("Risk", `${app.risk_score ?? "—"} / ${app.risk_level ?? "not assessed"}`) +
       renderDetail("Governance", app.governance_outcome || "Not evaluated") +
-      renderDetail("Governance Status", app.governance_status) +
+      renderDetail("Workflow Route", app.governance_status) +
+      renderDetail("Human Review", data.recorded_review?.status === "approved" &&
+        String(data.recorded_review.governance_decision_id) ===
+          String(data.governance_decisions?.[0]?.id)
+        ? "Reviewed · approved (recorded)"
+        : app.governance_outcome === "SECURITY_REVIEW"
+          ? "No approved review recorded"
+          : "Not required") +
       renderDetail("Last Seen", app.last_seen_at);
 
     renderSecurityFindings(data);

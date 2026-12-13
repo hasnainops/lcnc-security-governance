@@ -169,6 +169,8 @@ def test_compliance_control_states(
                 self.row = transfer
             elif "FROM access_decisions" in query:
                 self.row = None
+            elif "FROM governance_decisions" in query or "FROM discovery_observations" in query:
+                self.row = None
             else:
                 raise AssertionError("Unexpected SQL query")
             return self
