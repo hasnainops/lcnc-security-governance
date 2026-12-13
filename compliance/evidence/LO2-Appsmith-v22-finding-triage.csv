@@ -1,0 +1,96 @@
+advisory_id,package,installed_versions,fixed_versions,scan_targets,reachability_assessment
+CVE-2022-41404,org.ini4j:ini4j,0.5.4,,Java,potential server exposure; vulnerable code-path reachability unknown
+CVE-2025-59250,com.microsoft.sqlserver:mssql-jdbc,11.2.4,"10.2.4.jre11, 11.2.4.jre11, 12.2.1.jre11, 12.6.5.jre11, 12.8.2.jre11, 12.10.2.jre11, 13.2.1.jre11",Java,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-102276,brace-expansion,5.0.6,"5.0.10, 3.0.7, 2.1.5, 1.1.19",Node.js,frontend/runtime exposure unknown
+CVE-2026-102278,brace-expansion,5.0.6,"5.0.11, 3.0.8, 2.1.6, 1.1.20",Node.js,frontend/runtime exposure unknown
+CVE-2026-102554,com.google.guava:guava,31.1-jre; 32.0.1-jre; 32.1.2-jre,33.7.2-android,Java,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-109383,undici,6.26.0,"6.29.1, 7.30.1, 8.12.2",Node.js,frontend/runtime exposure unknown
+CVE-2026-109518,apt,2.8.3,2.8.4ubuntu0.1,Ubuntu packages,system-library use unknown
+CVE-2026-109518,libapt-pkg6.0t64,2.8.3,2.8.4ubuntu0.1,Ubuntu packages,system-library use unknown
+CVE-2026-109869,undici,6.26.0,"6.29.1, 7.30.1, 8.12.2",Node.js,frontend/runtime exposure unknown
+CVE-2026-111497,libbrotli1,1.1.0-2build2,1.1.0-2ubuntu0.1,Ubuntu packages,system-library use unknown
+CVE-2026-111943,stdlib,v1.26.4,"1.26.10, 1.27.3",opt/caddy/caddy; usr/bin/bsondump; usr/bin/mongodump; usr/bin/mongoexport; usr/bin/mongofiles; usr/bin/mongoimport; usr/bin/mongorestore; usr/bin/mongostat; usr/bin/mongotop,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-116587,github.com/go-jose/go-jose/v3,v3.0.5,,opt/caddy/caddy,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-116587,github.com/go-jose/go-jose/v4,v4.1.4,4.1.6,opt/caddy/caddy,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-12151,undici,6.26.0,"6.27.0, 7.28.0, 8.5.0",Node.js,frontend/runtime exposure unknown
+CVE-2026-13149,brace-expansion,5.0.6,"5.0.7, 1.1.16, 2.1.2",Node.js,frontend/runtime exposure unknown
+CVE-2026-13506,org.bouncycastle:bcprov-jdk18on,1.84,1.85,Java,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-140229,tar,7.5.15,8.0.0,Node.js,frontend/runtime exposure unknown
+CVE-2026-140230,tar,7.5.15,8.0.0,Node.js,frontend/runtime exposure unknown
+CVE-2026-140231,tar,7.5.15,8.0.0,Node.js,frontend/runtime exposure unknown
+CVE-2026-140234,tar,7.5.15,8.0.0,Node.js,frontend/runtime exposure unknown
+CVE-2026-140235,tar,7.5.15,8.0.0,Node.js,frontend/runtime exposure unknown
+CVE-2026-140236,tar,7.5.15,8.0.0,Node.js,frontend/runtime exposure unknown
+CVE-2026-140238,tar,7.5.15,8.0.0,Node.js,frontend/runtime exposure unknown
+CVE-2026-140239,tar,7.5.15,8.0.0,Node.js,frontend/runtime exposure unknown
+CVE-2026-140240,tar,7.5.15,8.0.2,Node.js,frontend/runtime exposure unknown
+CVE-2026-140242,tar,7.5.15,7.5.24,Node.js,frontend/runtime exposure unknown
+CVE-2026-140244,tar,7.5.15,8.0.0,Node.js,frontend/runtime exposure unknown
+CVE-2026-140245,tar,7.5.15,8.0.0,Node.js,frontend/runtime exposure unknown
+CVE-2026-140246,tar,7.5.15,8.0.0,Node.js,frontend/runtime exposure unknown
+CVE-2026-140247,tar,7.5.15,8.0.0,Node.js,frontend/runtime exposure unknown
+CVE-2026-140249,tar,7.5.15,8.0.0,Node.js,frontend/runtime exposure unknown
+CVE-2026-140250,tar,7.5.15,8.0.0,Node.js,frontend/runtime exposure unknown
+CVE-2026-14257,brace-expansion,5.0.6,"5.0.8, 3.0.3, 2.1.3, 1.1.17",Node.js,frontend/runtime exposure unknown
+CVE-2026-19534,undici,6.26.0,"6.28.1, 7.29.1, 8.10.2",Node.js,frontend/runtime exposure unknown
+CVE-2026-33818,stdlib,v1.26.4,"1.25.13, 1.26.6, 1.27.0-rc.3",opt/caddy/caddy; usr/bin/bsondump; usr/bin/mongodump; usr/bin/mongoexport; usr/bin/mongofiles; usr/bin/mongoimport; usr/bin/mongorestore; usr/bin/mongostat; usr/bin/mongotop,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-39821,golang.org/x/net,v0.55.0,0.57.0,opt/caddy/caddy; usr/bin/bsondump; usr/bin/mongodump; usr/bin/mongoexport; usr/bin/mongofiles; usr/bin/mongoimport; usr/bin/mongorestore; usr/bin/mongostat; usr/bin/mongotop,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-39821,stdlib,v1.26.4,"1.25.13, 1.26.6, 1.27.0-rc.3",opt/caddy/caddy; usr/bin/bsondump; usr/bin/mongodump; usr/bin/mongoexport; usr/bin/mongofiles; usr/bin/mongoimport; usr/bin/mongorestore; usr/bin/mongostat; usr/bin/mongotop,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-39822,stdlib,v1.26.4,"1.25.12, 1.26.5, 1.27.0-rc.2",opt/caddy/caddy; usr/bin/bsondump; usr/bin/mongodump; usr/bin/mongoexport; usr/bin/mongofiles; usr/bin/mongoimport; usr/bin/mongorestore; usr/bin/mongostat; usr/bin/mongotop,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-40983,io.micrometer:micrometer-core,1.15.11,"1.16.6, 1.15.12",Java,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-40984,io.micrometer:micrometer-core,1.15.11,"1.16.6, 1.15.12",Java,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-41695,org.springframework.data:spring-data-commons,3.5.11,"4.0.6, 3.5.12",Java,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-41716,org.springframework.data:spring-data-commons,3.5.11,"4.0.6, 3.5.12",Java,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-41717,org.springframework.data:spring-data-mongodb,4.5.11,"5.0.6, 4.5.12",Java,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-41842,org.springframework:spring-webflux,6.2.18,"7.0.8, 6.2.19",Java,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-41850,org.springframework:spring-expression,6.2.18,"7.0.8, 6.2.19",Java,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-46600,golang.org/x/net,v0.55.0,0.56.0,opt/caddy/caddy; usr/bin/bsondump; usr/bin/mongodump; usr/bin/mongoexport; usr/bin/mongofiles; usr/bin/mongoimport; usr/bin/mongorestore; usr/bin/mongostat; usr/bin/mongotop,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-46600,stdlib,v1.26.4,"1.26.6, 1.27.0-rc.3",opt/caddy/caddy; usr/bin/bsondump; usr/bin/mongodump; usr/bin/mongoexport; usr/bin/mongofiles; usr/bin/mongoimport; usr/bin/mongorestore; usr/bin/mongostat; usr/bin/mongotop,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-47890,org.springframework:spring-webflux,6.2.18,7.0.9,Java,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-47892,org.springframework:spring-webflux,6.2.18,7.0.9,Java,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-54399,org.apache.httpcomponents.core5:httpcore5,5.3.6,"5.4.3, 5.5-beta2",Java,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-54428,org.apache.httpcomponents.core5:httpcore5-h2,5.3.6,"5.4.3, 5.5-beta2",Java,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-54512,com.fasterxml.jackson.core:jackson-databind,2.16.0,"2.18.8, 3.1.4, 2.21.4",Java,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-54513,com.fasterxml.jackson.core:jackson-databind,2.16.0,"2.18.8, 2.21.4, 3.1.4",Java,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-55831,io.netty:netty-codec-http,4.1.135.Final,"4.2.16.Final, 4.1.136.Final",Java,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-55833,io.netty:netty-codec-http,4.1.135.Final,"4.2.16.Final, 4.1.136.Final",Java,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-56745,io.netty:netty-codec-http,4.1.135.Final,"4.2.16.Final, 4.1.136.Final",Java,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-56819,io.netty:netty-codec-http2,4.1.135.Final,"4.2.16.Final, 4.1.136.Final",Java,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-56851,golang.org/x/text,v0.37.0,0.41.0,opt/caddy/caddy; usr/bin/bsondump; usr/bin/mongodump; usr/bin/mongoexport; usr/bin/mongofiles; usr/bin/mongoimport; usr/bin/mongorestore; usr/bin/mongostat; usr/bin/mongotop,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-56852,golang.org/x/text,v0.37.0,0.39.0,opt/caddy/caddy; usr/bin/bsondump; usr/bin/mongodump; usr/bin/mongoexport; usr/bin/mongofiles; usr/bin/mongoimport; usr/bin/mongorestore; usr/bin/mongostat; usr/bin/mongotop,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-56853,stdlib,v1.26.4,"1.25.13, 1.26.6, 1.27.0-rc.3",opt/caddy/caddy; usr/bin/bsondump; usr/bin/mongodump; usr/bin/mongoexport; usr/bin/mongofiles; usr/bin/mongoimport; usr/bin/mongorestore; usr/bin/mongostat; usr/bin/mongotop,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-56854,golang.org/x/crypto,v0.52.0,0.55.0,opt/caddy/caddy; usr/bin/bsondump; usr/bin/mongodump; usr/bin/mongoexport; usr/bin/mongofiles; usr/bin/mongoimport; usr/bin/mongorestore; usr/bin/mongostat; usr/bin/mongotop,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-56858,stdlib,v1.26.4,"1.25.13, 1.26.6, 1.27.0-rc.3",opt/caddy/caddy; usr/bin/bsondump; usr/bin/mongodump; usr/bin/mongoexport; usr/bin/mongofiles; usr/bin/mongoimport; usr/bin/mongorestore; usr/bin/mongostat; usr/bin/mongotop,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-56859,stdlib,v1.26.4,"1.25.13, 1.26.6, 1.27.0-rc.3",opt/caddy/caddy; usr/bin/bsondump; usr/bin/mongodump; usr/bin/mongoexport; usr/bin/mongofiles; usr/bin/mongoimport; usr/bin/mongorestore; usr/bin/mongostat; usr/bin/mongotop,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-56860,stdlib,v1.26.4,"1.25.13, 1.26.6, 1.27.0-rc.3",opt/caddy/caddy; usr/bin/bsondump; usr/bin/mongodump; usr/bin/mongoexport; usr/bin/mongofiles; usr/bin/mongoimport; usr/bin/mongorestore; usr/bin/mongostat; usr/bin/mongotop,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-56862,stdlib,v1.26.4,"1.25.13, 1.26.6, 1.27.0-rc.3",opt/caddy/caddy; usr/bin/bsondump; usr/bin/mongodump; usr/bin/mongoexport; usr/bin/mongofiles; usr/bin/mongoimport; usr/bin/mongorestore; usr/bin/mongostat; usr/bin/mongotop,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-59873,tar,7.5.15,7.5.19,Node.js,frontend/runtime exposure unknown
+CVE-2026-59874,tar,7.5.15,7.5.18,Node.js,frontend/runtime exposure unknown
+CVE-2026-59901,io.netty:netty-codec,4.1.135.Final,4.1.136.Final,Java,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-63209,github.com/klauspost/compress,v1.17.8; v1.18.6,1.18.7,opt/caddy/caddy; usr/bin/bsondump; usr/bin/mongodump; usr/bin/mongoexport; usr/bin/mongofiles; usr/bin/mongoimport; usr/bin/mongorestore; usr/bin/mongostat; usr/bin/mongotop,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-68494,com.fasterxml.jackson.core:jackson-core,2.16.0,"2.18.8, 2.21.4",Java,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-68497,com.fasterxml.jackson.core:jackson-databind,2.16.0; 2.18.8,"2.18.10, 2.21.6, 2.22.2",Java,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-69152,brace-expansion,5.0.6,"1.1.18, 2.1.4, 3.0.6, 5.0.9",Node.js,frontend/runtime exposure unknown
+CVE-2026-69192,ip-address,10.2.0,10.3.1,Node.js,frontend/runtime exposure unknown
+CVE-2026-73566,tar,7.5.15,7.5.21,Node.js,frontend/runtime exposure unknown
+CVE-2026-75595,io.netty:netty-handler,4.1.135.Final,"4.2.17.Final, 4.1.137.Final",Java,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-78661,golang.org/x/net,v0.55.0,0.62.0,opt/caddy/caddy; usr/bin/bsondump; usr/bin/mongodump; usr/bin/mongoexport; usr/bin/mongofiles; usr/bin/mongoimport; usr/bin/mongorestore; usr/bin/mongostat; usr/bin/mongotop,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-78667,stdlib,v1.26.4,"1.26.9, 1.27.2",opt/caddy/caddy; usr/bin/bsondump; usr/bin/mongodump; usr/bin/mongoexport; usr/bin/mongofiles; usr/bin/mongoimport; usr/bin/mongorestore; usr/bin/mongostat; usr/bin/mongotop,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-78669,golang.org/x/net,v0.55.0,0.60.0,opt/caddy/caddy; usr/bin/bsondump; usr/bin/mongodump; usr/bin/mongoexport; usr/bin/mongofiles; usr/bin/mongoimport; usr/bin/mongorestore; usr/bin/mongostat; usr/bin/mongotop,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-78669,stdlib,v1.26.4,"1.26.9, 1.27.2",opt/caddy/caddy; usr/bin/bsondump; usr/bin/mongodump; usr/bin/mongoexport; usr/bin/mongofiles; usr/bin/mongoimport; usr/bin/mongorestore; usr/bin/mongostat; usr/bin/mongotop,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-84304,google.golang.org/grpc,v1.81.0,1.83.1,opt/caddy/caddy,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-84445,google.golang.org/grpc,v1.81.0,"1.82.2, 1.83.2, 1.84.0-dev.0.20260825144003-d5a41119e0e3, 1.85.0-dev.0.20260825072537-93e31b48545e",opt/caddy/caddy,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-84782,libssl3t64,3.0.13-0ubuntu3.11,3.0.13-0ubuntu3.16,Ubuntu packages,system-library use unknown
+CVE-2026-84782,openssl,3.0.13-0ubuntu3.11,3.0.13-0ubuntu3.16,Ubuntu packages,system-library use unknown
+CVE-2026-87018,undici,6.26.0,"6.29.1, 7.30.1, 8.12.2",Node.js,frontend/runtime exposure unknown
+CVE-2026-8763,org.bouncycastle:bcprov-jdk18on,1.84,1.85,Java,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-89407,com.fasterxml.jackson.core:jackson-core,2.18.8,"2.18.11, 2.21.7, 2.22.3",Java,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-89425,com.fasterxml.jackson.core:jackson-core,2.16.0; 2.18.8,"2.21.7, 2.22.3, 2.18.11",Java,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-91776,com.fasterxml.jackson.core:jackson-databind,2.16.0; 2.18.8,"2.18.11, 2.21.7, 2.22.3",Java,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-91777,com.fasterxml.jackson.core:jackson-databind,2.16.0; 2.18.8,"2.21.7, 2.18.11, 2.22.3",Java,potential server exposure; vulnerable code-path reachability unknown
+CVE-2026-9496,pacote,21.5.0,21.5.1,Node.js,frontend/runtime exposure unknown
+CVE-2026-97031,stdlib,v1.26.4,"1.26.9, 1.27.2",opt/caddy/caddy; usr/bin/bsondump; usr/bin/mongodump; usr/bin/mongoexport; usr/bin/mongofiles; usr/bin/mongoimport; usr/bin/mongorestore; usr/bin/mongostat; usr/bin/mongotop,potential server exposure; vulnerable code-path reachability unknown
+GHSA-9wcp-79g5-5c3c,com.appsmith:server,1.0-SNAPSHOT,1.99,Java,potential server exposure; vulnerable code-path reachability unknown
+GHSA-h8cj-hpmg-636v,com.appsmith:interfaces,1.0-SNAPSHOT,1.99,Java,potential server exposure; vulnerable code-path reachability unknown
+GHSA-hrxh-6v49-42gf,google.golang.org/grpc,v1.81.0,1.82.1,opt/caddy/caddy,potential server exposure; vulnerable code-path reachability unknown
+GHSA-j9gf-vw2f-9hrw,com.appsmith:server,1.0-SNAPSHOT,2.0,Java,potential server exposure; vulnerable code-path reachability unknown

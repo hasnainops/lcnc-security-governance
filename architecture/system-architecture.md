@@ -1,583 +1,703 @@
-# LCNC Security Governance — MVP V5 System Architecture
+# LCNC Security Governance - System Architecture
 
-## Purpose
+## 1. Purpose and architectural baseline
 
-The platform provides an external AI-assisted security and governance control plane for enterprise low-code/no-code environments.
+The system implements an external AI-assisted security governance
+control plane for low-code/no-code applications.
 
-Appsmith remains the connected reference LCNC platform. The current MVP also includes an Enterprise Discovery service that accepts normalized discovery events from multiple source adapters, persists source evidence, and hands sufficiently complete telemetry to ML analysis.
+The reference LCNC platform is Appsmith.
 
-The control plane discovers and inventories citizen-developed applications, analyzes risk, applies security controls, enforces policy, automates accountable approval workflows, manages time-limited privileged access, records evidence, and provides governance and developer guidance.
+The system supports automated discovery, application inventory,
+ML-assisted security intelligence, deterministic risk and policy
+evaluation, accountable governance workflows, controlled operations,
+DevSecOps and citizen developer enablement.
 
-## Core Design Principles
+Master logical architecture:
 
-- Unknown telemetry is not treated as safe.
-- AI assists detection and classification but does not independently authorize applications.
-- OPA makes mandatory policy and access-control decisions.
-- DLP inspects sensitive data before external transfers.
-- Historical evidence is retained after reassessment.
-- Application metadata PATCH requests mark current derived assessments and governance state stale; observed-workflow changes separately invalidate scanner state.
-- Automation supports human accountability rather than replacing it.
-- Hard policy blocks cannot be silently overridden by human approval.
-- Privileged access is time-limited and auditable through JIT grants.
-- Governance API database credentials are issued dynamically through Vault.
-- Internal services remain internal unless host access is required.
-- Security controls have distinct responsibilities rather than stacking overlapping tools.
+- diagrams/01-executive-architecture.md
+- architecture-reference-register.md
 
-## High-Level Architecture
+Implementation baseline:
+38c04501ac4a59ec6bfdf14e3a90fe7bc8e57842
 
-![MVP architecture overview](diagrams/mvp-system-overview.svg)
+Master logical architecture checkpoint:
+d3e611fa2d3e2466d5275bee6fb78813bba96e0b
 
-The [editable SVG overview](diagrams/mvp-system-overview.svg) is the figure to reuse on **Slide 6 — MVP Architecture**. Slide 5 explains the governance operating model and decision responsibilities; Slide 6 shows the components that implement them.
+The technical architecture uses the same seven-layer model and
+stable component identities.
 
-This is a logical view of the implemented MVP. Solid arrows show calls, not a single pipeline that every request traverses. Responses are omitted. Dashed arrows show API infrastructure dependencies; the supporting boxes list the other database and Vault clients. Detailed host ports, network boundaries and operational sequences belong in supporting views.
+This document describes the scoped operational MVP and its
+separately validated capabilities. It does not claim enterprise
+production deployment.
 
-### Entry paths and the API boundary
+## 2. Architectural interpretation
 
-- Appsmith REST actions call the stable `governance-api` endpoint. Browser access to Appsmith itself uses the separate `appsmith-proxy`.
-- The Governance Portal uses its Nginx `/api/` proxy to reach that same stable endpoint.
-- Appsmith Discovery polls Appsmith and invokes inventory, workflow-evidence, ML and scanner endpoints on the Governance API. It does not call ML Analytics directly or automatically run governance evaluation.
-- Enterprise Discovery calls ML Analytics directly when anomaly telemetry is complete, then hands the existing result to `/enterprise-discovery/handoff`. It separately persists its discovery records in PostgreSQL.
+The seven layers describe functional responsibility.
 
-The Compose service named `governance-api` is **Caddy**. It health-checks and load-balances across the Python services `governance-api-a` and `governance-api-b`. Either replica can make the downstream calls drawn from the API boundary. Inventory, orchestration, dynamic compliance, citizen guidance, training and controlled-egress execution are modules inside those replicas, not additional services.
+The technical component architecture describes actual software
+services, embedded capabilities and communication dependencies.
 
-### Separate control paths
+All deployed services execute within the local infrastructure
+regardless of their primary logical layer.
 
-| Path | Calls and responsibility |
+The system does not require every request to traverse all seven
+layers or every security service.
+
+See diagrams/02-technical-components.md for the editable
+technical interaction views.
+
+The historical mvp-system-overview.svg is retained but is not
+the authoritative final presentation figure pending reconciliation.
+
+## 3. Deployed component inventory
+
+| ID | Compose service | Layer | Internal port | Host port | Docker network |
+|---|---|---|---|---|---|
+| CMP-01 | `appsmith` | L7 / L1 | 80 | - | appsmith_restricted |
+| CMP-02 | `discovery` | L2 | Worker | - | default + appsmith_restricted |
+| CMP-03 | `postgres` | L3 | 5432 | - | default |
+| CMP-04 | `ml-analytics` | L4 | 8002 | 8002 | default |
+| CMP-05 | `governance-api-a` | L5 | 8000 | - | default |
+| CMP-06 | `opa` | L6 | 8181 | 8181 | default |
+| CMP-07 | `governance-portal` | L7 | 8080 | 3000 | default |
+| CMP-08 | `prometheus` | L2 | 9090 | 9090 | default |
+| CMP-09 | `security-scanner` | L5 | 8003 | - | default |
+| CMP-10 | `vault` | L1 / cross-cutting | 8200 | 8200 | default |
+| CMP-11 | `governance-api-b` | L5 | 8000 | - | default |
+| CMP-12 | `governance-api` | L1 | 8000 | 8000 | default + appsmith_restricted |
+| CMP-13 | `appsmith-proxy` | L1 / L5 | 80 | 8080 | appsmith_edge + appsmith_restricted |
+| CMP-14 | `enterprise-discovery` | L2 | 8006 | 8006 | default |
+| CMP-15 | `risk-engine` | L6 | 8001 | - | default |
+| CMP-16 | `governance-automation` | L5 | 8007 | 8007 | default |
+| CMP-17 | `integration-gateway` | L5 | 8005 | - | default |
+| CMP-18 | `dlp-engine` | L5 | 8004 | 8004 | default |
+| CMP-19 | `grafana` | L2 | 3000 | 3001 | default |
+| CMP-20 | `sonarqube` | L5 | 9000 | 9000 | default |
+
+Host port values refer to loopback bindings on 127.0.0.1.
+
+A dash means no published host port.
+
+The inventory represents the inspected deployment baseline,
+not a new runtime inspection performed during documentation work.
+
+## 4. Application platform and stakeholder interfaces
+
+### CMP-01 - Appsmith
+
+Appsmith provides the citizen development workspace and application
+runtime. Its deployed operational image is stock Appsmith v2.2.
+
+Appsmith is attached only to the internal appsmith_restricted
+network and has no direct published host port.
+
+The platform supplies application metadata, workflow evidence
+and integration information to the discovery worker.
+
+Appsmith REST actions are configured to use the stable Governance
+API endpoint. This is an application integration path, not
+universal automatic governance of every Appsmith operation.
+
+The historical GetApprovals action targeting Governance Automation
+directly must not be represented as a verified working connection
+across the current restricted network boundary.
+
+### CMP-13 - Appsmith Proxy
+
+Caddy provides the host-facing Appsmith entry point.
+
+The proxy joins appsmith_edge and appsmith_restricted.
+
+Applicable publication requests undergo Governance API preflight
+before forwarding to Appsmith.
+
+The proxy is an enforcement point for the implemented request
+boundary. Its configured permission path is not proof that
+the native release was successfully committed.
+
+### CMP-07 - Governance Portal
+
+The Nginx-hosted Portal provides inventory, governance evidence,
+risk visibility, security guidance, training and executive reporting.
+
+Ordinary API requests use the stable Governance API endpoint.
+
+The specific executive-summary route reaches Governance Automation.
+
+The Portal does not connect directly to PostgreSQL.
+
+Stakeholder access to the Portal does not imply that every
+administrative or approval endpoint has a corresponding UI action.
+
+## 5. Governance API boundary
+
+### CMP-12 - Governance API Caddy endpoint
+
+The Compose service governance-api is Caddy, not a third Python
+Governance API instance.
+
+It connects the restricted Appsmith network and default service
+network.
+
+It health-checks and load-balances requests across CMP-05 and CMP-11.
+
+### CMP-05 and CMP-11 - Governance API replicas
+
+Both replicas provide the same application-level API capabilities.
+
+Responsibilities include:
+
+- Canonical application inventory and metadata.
+- Discovery and enterprise-event handoff.
+- ML and security-scanner orchestration.
+- Deterministic risk and policy evaluation.
+- Automatic governance decision processing.
+- Dynamic compliance assessment.
+- Publication preflight.
+- Access evaluation and privilege checks.
+- Transfer evaluation and controlled egress.
+- Owner context and authenticated training.
+- Guidance, achievements and evidence history.
+- Platform and functional status reporting.
+
+These are embedded capabilities, not additional Compose services.
+
+The two replicas provide local service redundancy.
+They share stateful dependencies and do not establish multi-host HA.
+
+## 6. Discovery and AI-assisted intelligence
+
+### CMP-02 - Continuous Appsmith Discovery
+
+The discovery worker authenticates to Appsmith using managed
+integration credentials retrieved from Vault.
+
+It enumerates workspaces and applications on its scheduled cycle,
+reconciles canonical identities, registers previously unknown
+applications and collects observable application evidence.
+
+It collects workflow and integration metadata and current
+application observations.
+
+It invokes Governance API endpoints for applicable risk,
+ML anomaly, classification, security scanning, dynamic compliance
+and automatic governance reassessment.
+
+The previous statement that discovery does not automatically
+invoke governance is superseded.
+
+The automatic governance trigger uses the idempotent
+governance-evaluate-if-needed path.
+
+Missing evidence can leave an assessment pending.
+One service error does not establish that every other assessment
+failed or that the application is safe.
+
+The accepted discovery rollout did not establish availability
+of the separate native release-manifest capability in stock Appsmith.
+
+### CMP-14 - Enterprise Discovery
+
+Enterprise Discovery receives normalized discovery events.
+
+It calls ML Analytics directly when sufficient anomaly features
+are available.
+
+It persists enterprise_discoveries records in PostgreSQL and
+hands the existing assessed ML result to Governance API.
+
+The handoff does not require a second inference of the same result.
+
+Enterprise Discovery can identify potential Shadow IT
+candidates when the applicable unregistered, authorization
+and anomaly conditions are satisfied.
+
+This differs from Appsmith Discovery identifying an application
+that is not present in the canonical governance inventory.
+
+Appsmith enumeration and inventory comparison are deterministic
+discovery operations. ML provides subsequent security intelligence.
+
+Unknown inventory entries are not automatically equivalent
+to assessed ML anomalies, and an anomaly alone does not
+establish unauthorized activity.
+
+The generic source ingestion contract is implemented.
+Enterprise-wide source coverage and a live Microsoft Defender
+Cloud Apps production connector are not established.
+
+### CMP-04 - ML Analytics
+
+The ML service performs application security inference using:
+
+- Isolation Forest anomaly detection.
+- Snapshot anomaly detection using available current evidence.
+- TF-IDF and Logistic Regression sensitivity classification.
+
+Historical-change features require the applicable observation
+coverage; missing temporal information must not be fabricated.
+
+Classification outputs include a suggested sensitivity,
+confidence and review-required state.
+
+The authoritative governed classification remains distinct
+from the advisory model suggestion.
+
+Models and evaluation artifacts are versioned separately from
+PostgreSQL application evidence.
+
+Synthetic evaluation supports bounded model acceptance.
+Production accuracy, continuous drift management and automated
+model promotion are not established.
+
+Prometheus infrastructure metrics are not ML inputs in this MVP.
+
+## 7. Deterministic risk, security and compliance assessment
+
+### CMP-15 - Risk Engine
+
+The Risk Engine calculates a deterministic weighted score,
+risk level and explainable contributing factors.
+
+The numerical score is not generated by AI.
+
+ML review evidence may affect governance routing independently
+of the numerical score.
+
+### CMP-09 - Application Security Scanner
+
+The scanner evaluates eleven deterministic rules covering:
+
+- Registration, ownership and classification.
+- External integration approval.
+- API-key usage and insecure HTTP integrations.
+- Possible embedded secrets.
+- Sensitive data and external connectivity.
+- Insecure workflow HTTP actions.
+- Invalid workflow actions.
+- Sensitive authentication-header usage.
+
+The scanner receives bounded application and workflow evidence.
+
+It returns findings, severity, remediation information,
+pass/fail state and scanner version.
+
+It is not an unrestricted source-code scanner for every
+possible LCNC application behavior.
+
+### CMP-06 - Open Policy Agent
+
+OPA evaluates Rego policies for applicable governance,
+access and publication decisions.
+
+Policy decisions are separate from the execution boundaries
+that apply them.
+
+The Risk Engine and ML Analytics cannot override mandatory
+policy denial.
+
+### CAP-02 - Dynamic compliance
+
+Dynamic compliance is embedded within Governance API.
+
+The seven evaluated controls concern:
+
+- Accountable ownership.
+- Authoritative classification.
+- Approved external integrations.
+- Acceptable security scanning.
+- Recent applicable transfer enforcement evidence.
+- Recent applicable access enforcement evidence.
+- Current applicable governance evidence.
+
+Control outcomes distinguish pass, fail and not assessed.
+
+A partial control assessment is not a certification result.
+
+## 8. Governance orchestration and human accountability
+
+### CMP-16 - Governance Automation
+
+Governance Automation manages approval requests, escalation,
+applicable reviewer decisions and JIT privilege lifecycles.
+
+The Governance API evaluates and persists governance outcomes
+using current application evidence and applicable policy.
+
+The four operational outcomes are:
+
+| Outcome | Initial workflow | Initial SLA |
+|---|---|---|
+| AUTO_APPROVE | Business human confirmation | 24 hours |
+| BUSINESS_REVIEW | Business owner review | 24 hours |
+| SECURITY_REVIEW | Security/GRC review | 8 hours |
+| BLOCK | Security remediation review | 4 hours |
+
+Automatic governance clearance and human confirmation are distinct.
+
+The automatic publication eligibility route does not universally
+require completed business confirmation.
+
+Mandatory approval training requirements apply at the applicable
+approval boundary.
+
+Rejection and requests for changes are distinct from approval.
+
+An applicable human approval cannot override a mandatory BLOCK.
+
+Automatic evaluation, training assignment and approval routing
+have separate persistence and failure boundaries.
+
+In the inspected automatic governance workflow, the governance
+decision is persisted before downstream training assignment
+and approval routing.
+
+When required training assignment fails, the current application
+governance state is marked stale and approval routing remains
+pending. A subsequent scheduled evaluation can retry the
+downstream operations while reusing applicable decision evidence.
+
+A stored governance decision alone is not proof that every
+subsequent workflow action completed.
+
+This safeguard is attributed to the automatic governance path,
+not assumed identical across every manual entry point.
+
+## 9. Publication security and separate native acceptance
+
+Operational publication control involves:
+
+1. The Appsmith Caddy proxy.
+2. The stable Governance API endpoint.
+3. An API replica evaluating current publication evidence.
+4. Applicable OPA policy and independent preflight requirements.
+5. Conditional forwarding or denial at the proxy boundary.
+
+Publication preflight evaluates the implemented automatic or
+eligible reviewed-release conditions.
+
+Business review approval by itself does not establish eligibility.
+
+Current observation evidence, release binding, applicable security
+assessment, training readiness and policy constraints remain
+independent requirements.
+
+The separately validated native Appsmith guard was tested in an
+isolated patched Appsmith environment.
+
+Native source checkpoint:
+c43614b584bb708c0873110d6383c2df3ab2af56
+
+That checkpoint belongs to the isolated Appsmith repository.
+
+The native guard compares approved release evidence against
+the actual scoped release operation and supports rejection
+or rollback when applicable requirements fail.
+
+It is not deployed within the operational stock Appsmith image.
+
+Neither preflight success nor a stored approval alone establishes
+successful native publication.
+
+## 10. Access, RBAC and JIT
+
+Governance API evaluates applicable bearer identity, application
+state, requested action and temporary privilege context.
+
+Governance Automation owns the JIT request, grant, expiry
+and revocation lifecycle.
+
+Governance API obtains applicable active-grant context and submits
+the access-policy input to OPA.
+
+There is no direct JIT-to-OPA call.
+
+Temporary authorization remains subject to scope, expiration,
+registration and applicable data-sensitivity restrictions.
+
+The implemented access policy is not universal middleware for
+every endpoint or native Appsmith operation.
+
+## 11. DLP, transfer evaluation and controlled egress
+
+### CMP-18 - DLP Engine
+
+The DLP service performs deterministic pattern and field-based
+inspection, including supported email, phone, payment-card,
+SSN and sensitive-field indicators.
+
+### CMP-17 - Integration Gateway
+
+The gateway combines authoritative classification, DLP evidence,
+destination trust and transport requirements.
+
+It evaluates transfer policy and returns the result to Governance API.
+
+The gateway is not the external HTTP execution service.
+
+### CAP-04 - Controlled egress execution
+
+The controlled-egress executor is embedded within Governance API.
+
+The implemented operation requires applicable authenticated
+authorization, active export privilege, application policy,
+transfer evaluation and destination controls.
+
+Only after mandatory checks succeed may the API execute the
+scoped outbound HTTPS request.
+
+Destination restrictions include approved-host validation,
+public-address checks and the implemented transport safeguards.
+
+Evaluation-only requests do not perform external delivery.
+
+Raw sensitive transfer content is not persisted in the governance
+transfer-event record.
+
+A transfer decision, execution receipt and successful external
+business outcome are distinct evidence states.
+
+Controlled egress acceptance does not establish universal
+enterprise exfiltration prevention.
+
+## 12. Data and credential dependencies
+
+### CMP-03 - PostgreSQL
+
+PostgreSQL provides structured governance persistence.
+
+The inspected schema contains 23 application/governance tables
+covering inventory, observations, assessments, decisions,
+security findings, transfers, privileges, approvals, training
+and owner-context evidence.
+
+Direct governance database clients are:
+
+- Governance API A.
+- Governance API B.
+- Enterprise Discovery.
+- Governance Automation.
+
+These clients connect directly to PostgreSQL.
+
+### CMP-10 - Vault
+
+Vault provides AppRole-based workload authentication and dynamic
+database credentials for the four governance database clients.
+
+Vault performs database credential-management operations.
+
+It does not forward the workloads' ordinary SQL requests.
+
+Continuous Appsmith Discovery retrieves its Appsmith integration
+credential from Vault KV rather than using a governance database role.
+
+Applicable user and reviewer authorization paths use scoped
+Vault identity-validation operations.
+
+Host credential-maintenance automation supports the implemented
+credential lifecycle.
+
+The current local transport and deployment limitations must
+not be represented as production TLS/mTLS or enterprise SSO.
+
+## 13. Citizen developer enablement
+
+Guidance and training are embedded Governance API capabilities
+presented through the Governance Portal.
+
+The workflow maps applicable failed or not-assessed controls
+to guidance and required training.
+
+Owner-context authentication associates protected training
+operations with the applicable application subject.
+
+Training completion is authenticated self-attestation,
+not independently verified learning mastery.
+
+Training records, assignments and lifecycle events are persisted.
+
+Achievements and security scores are deterministic.
+
+Training completion cannot override mandatory policy restrictions.
+
+## 14. Observability and operational support
+
+### CMP-08 - Prometheus
+
+The inspected monitoring configuration scrapes five targets:
+
+- Governance API A.
+- Governance API B.
+- OPA.
+- Integration Gateway.
+- Prometheus itself.
+
+The API Caddy endpoint is not the API metrics scrape target.
+
+Prometheus scraping and internal time-series storage remain
+within the Observability layer.
+
+### CMP-19 - Grafana
+
+Grafana queries Prometheus for operational visualization.
+
+The current dashboards provide bounded governance, risk,
+policy and workflow metrics.
+
+### CAP-09 and CAP-10 - Status visibility
+
+The host status collector inspects container inventory and state
+and writes a read-only snapshot consumed by Governance API.
+
+The Governance API does not require direct Docker-socket access
+for the implemented platform status path.
+
+Functional probes provide separate application and policy
+health evidence.
+
+The four configured inventory targets are Governance API A,
+Governance API B, the stable Caddy API endpoint and Governance Portal.
+
+The separate OPA functional probe evaluates bounded policy scenarios.
+
+Inventory probes validate response structure and return summarized
+health evidence rather than exposing the retrieved inventory records.
+
+Container health does not establish end-to-end functional success.
+
+Monitoring coverage is incomplete and is not equivalent to
+an integrated infrastructure AIOps pipeline.
+
+## 15. DevSecOps and software assurance
+
+### CMP-20 - SonarQube
+
+SonarQube is deployed software analysis tooling.
+
+Runtime presence does not establish a current mandatory CI quality gate.
+
+### CAP-12 - CI security validation
+
+The software assurance architecture includes applicable:
+
+- GitHub Actions workflows.
+- pytest regression tests.
+- OPA policy validation.
+- Trivy vulnerability and security scanning.
+- OWASP ZAP baseline workflow.
+- Dependabot update automation.
+- Docker Compose configuration validation.
+- Controlled image acceptance evidence.
+
+CI validation and isolated image acceptance are distinct
+from operational deployment.
+
+Historical successful scans apply to their accepted image
+or source provenance, not automatically to later images.
+
+The six outstanding dependency upgrades and portable image
+packaging remain open.
+
+## 16. Decision and enforcement authority
+
+| Component | Primary authority |
 |---|---|
-| Analysis | API calls ML Analytics for anomaly/classification and Security Scanner for findings through separate endpoints. ML suggestions remain advisory. |
-| Governance evaluation | API calls Risk Engine, evaluates OPA governance policy, reads stored anomaly state, persists the outcome, requests approval routing and assigns required training. OPA deny takes precedence; an assessed positive anomaly requires security review before ordinary risk-level routing. |
-| Approval and training | Governance Automation creates approval records and manages escalation/human decisions. Even `AUTO_APPROVE` routes to human confirmation. API modules assign training; Automation checks outstanding required assignments directly in PostgreSQL. |
-| Access and JIT | API obtains active grant context from Automation and passes it to OPA access policy. Automation owns grant requests, approval, expiry and revocation. There is no direct JIT-to-OPA call. |
-| Transfer evaluation | API validates the destination, derives destination trust, loads authoritative classification and calls Integration Gateway. Gateway calls DLP and returns its transfer verdict. |
-| Controlled egress | On transfer `ALLOW`, the API executes the external HTTP POST. On `BLOCK`, it makes no outbound request. The evaluation-only endpoint does not execute a transfer. |
-
-The governance endpoint does not rerun every analysis service. OPA authorization and controlled egress are explicit paths, not universal API middleware. A persisted governance decision can coexist with a reported approval-routing or training-assignment error; inspect those returned statuses separately.
-
-### Supporting systems
-
-- API A/B, Enterprise Discovery and Governance Automation connect directly to PostgreSQL with their workload-specific Vault credentials. Vault manages credentials rather than forwarding their SQL.
-- Appsmith Discovery retrieves its managed Appsmith credential from Vault KV.
-- Prometheus scrapes API A and B directly, plus OPA, Integration Gateway and itself. Grafana queries Prometheus.
-- GitHub Actions, pytest, OPA tests, SonarQube, Trivy, the ZAP workflow and Dependabot provide software validation outside the synchronous business-request flow.
-
-The export's direct Appsmith `GetApprovals` query targets Automation on the default network, while Appsmith is attached only to `appsmith_restricted`. That query requires separate runtime verification and is not drawn as a working connection. The verified approval route in this overview is API to Automation.
-
-Implementation references: [Compose](../docker-compose.yml), [Caddy](../governance-api/caddy/Caddyfile), [Portal proxy](../governance-portal/nginx.conf), [Appsmith actions](../appsmith/exports/lcnc-governance-demo-v4.json), [Appsmith Discovery](../discovery/appsmith_discovery.py), [Enterprise Discovery](../enterprise-discovery/app/main.py), [governance workflow](../governance-api/app/workflow.py), [authorization](../governance-api/app/access.py), [controlled egress](../governance-api/app/integration.py), [Automation](../governance-automation/app/main.py), [Prometheus](../monitoring/prometheus.yml).
-
-## 1. Citizen Development Layer
-
-Reference platform:
-
-- Appsmith
-
-Responsibilities:
-
-- hosts citizen-developed applications
-- exposes application metadata
-- provides the source inventory for discovery
-
-Appsmith does not make governance decisions.
-
-## 2. Continuous and Enterprise Discovery Layer
-
-Components:
-
-- `discovery`
-- `enterprise-discovery`
-
-### Appsmith Discovery
-
-The Appsmith discovery worker:
-
-- authenticates to the connected Appsmith platform
-- enumerates applications every 60 seconds
-- compares discovered applications with the governance inventory
-- identifies previously unknown applications
-- refreshes last-seen evidence
-- triggers downstream analysis when required metadata exists
-
-### Enterprise Discovery
-
-The Enterprise Discovery service:
-
-- accepts normalized discovery events from source adapters
-- records source type and external source identifier
-- persists discovery evidence in `enterprise_discoveries`
-- supports generic enterprise security-feed ingestion
-- exposes a source registry for additional enterprise connectors
-- invokes ML analysis automatically when telemetry is feature-complete
-
-Appsmith is the connected reference implementation.
-
-The generic enterprise feed demonstrates the multi-source ingestion contract.
-
-A Microsoft Defender Cloud Apps adapter is represented as an extension point but is not configured as a live production connector.
-
-Missing telemetry remains pending rather than being treated as safe.
-
-Examples:
-
-- `ML-PENDING`
-- `CLASSIFICATION-PENDING`
-- `SCAN-PENDING`
-
-## 3. AI / ML Analytics Layer
-
-Component:
-
-- `ml-analytics`
-
-### Shadow IT Anomaly Detection
-
-Model:
-
-- Isolation Forest
-- `isolation-forest-v1`
-
-Example features:
-
-- owner known
-- business purpose known
-- internet exposure
-- external integration count
-- unapproved integration count
-- API-key usage
-- connector count
-- external domain count
-- recent change activity
-
-Outputs:
-
-- anomaly decision
-- anomaly score
-- context signals
-- append-only historical assessment evidence
-
-### AI-Assisted Classification
-
-Model:
-
-- TF-IDF
-- Logistic Regression
-- `classification-v1`
-
-Classes:
-
-- public
-- internal
-- confidential
-- restricted
-
-Inputs include:
-
-- application name
-- business purpose
-- data fields
-- connector metadata
-
-Outputs include:
-
-- suggested classification
-- confidence
-- review-required state
-
-AI classification is advisory. The stored governance classification remains authoritative.
-
-## 4. Governance Control Plane
-
-Primary component:
-
-- `governance-api`
-
-Automation component:
-
-- `governance-automation`
-
-Governance API responsibilities:
-
-- application inventory
-- metadata enrichment
-- enterprise discovery integration
-- ML orchestration
-- security-scan orchestration
-- risk assessment
-- governance evaluation
-- access authorization
-- outbound-transfer evaluation and controlled-egress execution
-- dynamic compliance
-- audit history
-- citizen-developer guidance
-- training automation
-
-Governance Automation responsibilities:
-
-- create persistent approval requests
-- route cases to the required accountable role
-- enforce approval SLA deadlines
-- escalate overdue approval requests
-- persist human approval decisions and reasons
-- prevent human approval from overriding a mandatory BLOCK
-- enforce required-training gates
-- manage JIT privilege requests
-- issue time-limited privilege grants after accountable approval
-- expire or revoke privilege grants
-- persist approval and privilege lifecycle events
-
-Governance evaluation automatically hands actionable workflow outcomes from the Governance API to Governance Automation.
-
-## 5. Risk Engine
-
-Component:
-
-- `risk-engine`
-
-Provides:
-
-- deterministic risk scoring
-- explainable factors
-- risk levels
-- model/version evidence
-
-Risk scores are advisory inputs and cannot override mandatory policy.
-
-## 6. Citizen Application Security Scanner
-
-Component:
-
-- `security-scanner`
-
-Checks include:
-
-- unregistered application
-- missing owner
-- unknown classification
-- unapproved external integration
-- API-key usage
-- insecure HTTP integration
-- possible embedded secret
-- sensitive data with external connectivity
-
-Outputs include:
-
-- findings
-- severity
-- pass/fail state
-- historical scan evidence
-
-## 7. Policy-as-Code, Access Control, and JIT Privilege
-
-Component:
-
-- OPA
-
-Policy domains:
-
-- `lcnc.governance`
-- `lcnc.access`
-
-OPA evaluates underlying facts rather than relying only on numerical risk.
-
-Access policy considers:
-
-- user role
-- requested action
-- application registration
-- data sensitivity
-- valid JIT privilege context
-
-Permanent role permissions and temporary JIT grants remain subject to mandatory policy guardrails.
-
-JIT access does not bypass:
-
-- application registration requirements
-- restricted-data protections
-- mandatory governance policy
-
-JIT lifecycle:
-
-Request
-→ accountable Security/GRC decision
-→ time-limited grant
-→ OPA-aware authorization
-→ automatic expiry or explicit revocation
-
-Access and privilege lifecycle decisions are persisted for audit.
-
-## 8. DLP and Outbound Transfer Enforcement
-
-Components:
-
-- `dlp-engine` — content inspection
-- `integration-gateway` — transfer-policy evaluation
-- `governance-api` replicas — destination validation, evaluation persistence and allowed outbound execution
-
-DLP detects indicators including:
-
-- email
-- phone
-- payment card
-- SSN
-- confidential field names
-- restricted field names
-
-Raw sensitive transfer content is not persisted in `integration_transfer_events`. The API stores evaluation metadata before execution and returns the external response status to the caller.
-
-The Integration Gateway combines:
-
-- authoritative classification
-- DLP-detected sensitivity
-- destination trust
-- transport security
-
-Examples of blocked transfers:
-
-- unknown classification to an external destination
-- unapproved external destination
-- external HTTP destination
-- restricted data leaving the approved boundary
-
-## 9. Dynamic Compliance
-
-Seven live controls are evaluated:
-
-- CTRL-01 Owner assigned
-- CTRL-02 Classification established
-- CTRL-03 External integrations approved
-- CTRL-04 Security scanning acceptable
-- CTRL-05 Sensitive egress protected by DLP
-- CTRL-06 Access decisions enforced through OPA
-- CTRL-07 Governance decision current
-
-Statuses:
-
-- pass
-- fail
-- not assessed
-
-Compliance snapshots can be stored as historical evidence.
-
-Framework references are alignment themes, not certification claims.
-
-## 10. Citizen Developer Enablement
-
-Capabilities:
-
-- evidence-based security score
-- Gold / Silver / Bronze / Needs Attention badge
-- targeted secure-development guidance
-- recommended training
-- automatic training assignment
-- control-to-training mapping
-- due dates for required training
-- training completion tracking
-- approval gating when required training remains incomplete
-- achievement status
-- durable training lifecycle events
-
-Training requirements are triggered by actual failed or not-assessed controls.
-
-Training readiness can affect approval workflow progression, but completion of training does not override a mandatory OPA BLOCK.
-
-## 11. Evidence Layer
-
-Primary durable component:
-
-- PostgreSQL
-
-Stored evidence includes:
-
-- applications
-- discovery state
-- enterprise discovery records
-- risk assessments
-- anomaly assessments
-- classification assessments
-- security scans and findings
-- policy decisions
-- governance decisions
-- approval requests
-- approval events
-- OPA access decisions
-- JIT privilege requests
-- JIT privilege grants
-- JIT privilege events
-- integration transfer events
-- compliance assessments
-- training completions
-- training assignments
-- training events
-
-Additional runtime evidence exists in:
-
-- Vault for dynamic credential issuance
-- Prometheus for operational metrics
-- Grafana for visualization
-- SonarQube for static-analysis and Quality Gate evidence
-- Git/GitHub for source and CI traceability
-
-## 12. Governance Portal
-
-Component:
-
-- `governance-portal`
-
-Provides visibility into:
-
-- application inventory
-- ownership and registration
-- risk
-- AI anomaly evidence
-- AI classification
-- security scanning
-- DLP / transfer decisions
-- OPA access decisions
-- dynamic compliance
-- security score and badge
-- targeted citizen-developer guidance
-- historical governance evidence
-
-The browser accesses the Governance API through the Nginx `/api/` reverse proxy.
-
-## 13. Observability
-
-Components:
-
-- Prometheus
-- Grafana
-
-Provides visibility into:
-
-- service health
-- governance activity
-- risk activity
-- policy outcomes
-- workflow behavior
-- operational metrics
-
-## 14. DevSecOps
-
-The project intentionally uses distinct controls rather than overlapping scanners.
-
-Validation responsibilities:
-
-- pytest — application and security regression testing
-- OPA tests — governance and access-policy validation
-- SonarQube — static source analysis, maintainability, security findings, and Quality Gate
-- Trivy — vulnerability, secret, and misconfiguration scanning
-- OWASP ZAP — baseline runtime DAST workflow
-- Dependabot — dependency and container update lifecycle
-- Docker Compose validation — deployment configuration validation
-
-SonarQube replaces CodeQL as the project's source-code static-analysis platform.
-
-The local SonarQube instance is available at `localhost:9000`.
-
-The ZAP GitHub workflow is configured, but execution evidence should only be claimed when the workflow has actually run.
-
-Runtime credentials are kept outside Git.
-
-`.env` is excluded from Git.
-
-Governance API database access does not use a long-lived application database password. It authenticates to Vault using AppRole and requests dynamic PostgreSQL credentials.
-
-## Decision Authority Model
-
-| Component | Responsibility |
+| Discovery services | Acquire and reconcile observable evidence |
+| ML Analytics | Produce advisory intelligence |
+| Risk Engine | Calculate deterministic risk |
+| Security Scanner | Evaluate explicit scanning rules |
+| OPA | Return applicable policy decisions |
+| DLP Engine | Inspect transfer content |
+| Integration Gateway | Evaluate transfer constraints |
+| Governance API | Coordinate operations and persist evidence |
+| Governance Automation | Manage approvals, escalation and JIT state |
+| Appsmith Proxy | Enforce scoped publication request boundary |
+| API egress executor | Execute only authorized scoped transfers |
+| Human stakeholders | Organizational accountability |
+
+These responsibilities are complementary and are not interchangeable.
+
+## 17. Mandatory dependency failure behavior
+
+| Dependency | Failure consideration |
 |---|---|
-| ML Analytics | Detect and classify |
-| Risk Engine | Quantify and explain risk |
-| Security Scanner | Detect deterministic findings |
-| DLP | Inspect sensitive data |
-| Integration Gateway | Evaluate outbound-transfer policy using DLP evidence |
-| Governance API | Orchestrate explicit control paths and execute allowed outbound requests |
-| OPA | Mandatory governance and access decisions |
-| Governance API workflow | Select and persist the governance outcome |
-| Governance Automation | Approval routing, human decisions, escalation and JIT lifecycle |
-| Human Stakeholders | Final organizational accountability |
+| Appsmith | Discovery cannot establish fresh observations |
+| ML Analytics | Applicable ML evidence remains unavailable or pending |
+| Security Scanner | Failed or unavailable assessment is not a scan pass |
+| Risk Engine | No fabricated risk assessment |
+| OPA | No new automatic clearance from unavailable mandatory evaluation |
+| DLP / Gateway | Controlled transfer cannot proceed without mandatory evaluation |
+| Vault | Credential-dependent operations may become unavailable |
+| PostgreSQL | Durable governance evidence and state operations cannot be assumed successful |
+| Governance Automation | Routing or privilege operations may fail independently |
+| Status collector | Stale or invalid snapshots must not establish healthy state |
 
-## Failure Behavior
+Exact failure behavior depends on the implemented operation.
 
-### ML unavailable
+A mandatory dependency failure is distinct from a valid policy denial.
 
-AI analysis remains unavailable or pending. A safe result is not fabricated.
+Recovery and failover acceptance are addressed in the
+operational architecture, not inferred from this table.
 
-### Scanner unavailable
+## 18. Trust boundaries and deployment scope
 
-The application is not treated as having passed security scanning.
+The operational architecture is a local, single-host Docker
+Compose deployment on macOS.
 
-### Risk Engine unavailable
+Its three networks are:
 
-Governance evaluation fails instead of inventing a risk result.
+- appsmith_edge
+- appsmith_restricted
+- default
 
-### OPA unavailable
+The restricted network is internal.
 
-Mandatory authorization fails closed.
+The edge network and default network are distinct but are not
+universal authenticated security perimeters.
 
-### DLP unavailable
+The Appsmith proxy and stable API Caddy endpoint have distinct
+network memberships and responsibilities.
 
-Outbound-transfer evaluation fails closed and blocks the transfer.
+Detailed boundary crossings, ports and network dependencies
+belong to Step 190C.
 
-### Missing telemetry
+Cloud, hybrid and enterprise on-premises environments are
+not deployed MVP capabilities.
 
-Missing values remain unknown or pending rather than being converted to safe defaults.
+Production identity federation, transport hardening,
+stateful-service HA, comprehensive disaster recovery,
+tamper-evident audit storage and enterprise monitoring
+remain outside the established acceptance scope.
 
-## Local MVP Deployment
+## 19. Implementation traceability
 
-Host-accessible services:
+| Concern | Source anchor |
+|---|---|
+| Deployment | docker-compose.yml and docker-compose.override.yml |
+| Appsmith entry and publication | appsmith/publish-guard.Caddyfile |
+| API routing | governance-api/caddy/Caddyfile |
+| Portal routing | governance-portal/nginx.conf |
+| Discovery | discovery/appsmith_discovery.py |
+| Enterprise handoff | enterprise-discovery/app/main.py |
+| API orchestration | governance-api/app/ |
+| Review and JIT | governance-automation/app/ |
+| ML | ml-analytics/ |
+| Risk | risk-engine/ |
+| Scanner | security-scanner/ |
+| Transfer and DLP | integration-gateway/ and dlp-engine/ |
+| Policy | policies/ |
+| Evidence persistence | database/ |
+| Monitoring | monitoring/ |
+| Host maintenance | scripts/ |
+| Software assurance | .github/workflows/ |
+| Acceptance evidence | compliance/evidence/ |
+| Shared architecture | architecture-reference-register.md |
 
-- Governance Portal — `localhost:3000`
-- Grafana — `localhost:3001`
-- Governance API — `localhost:8000` through the stable Caddy endpoint; two internal stateless API replicas provide local control-plane failover
-- ML Analytics — `localhost:8002`
-- DLP Engine — `localhost:8004`
-- Enterprise Discovery — `localhost:8006`
-- Governance Automation — `localhost:8007`
-- Appsmith — `localhost:8080` through `appsmith-proxy`; Appsmith itself remains only on the internal `appsmith_restricted` network
-- OPA — `localhost:8181`
-- Vault — `localhost:8200`
-- SonarQube — `localhost:9000`
-- Prometheus — `localhost:9090`
+The learning-objective-assurance matrix remains the acceptance
+authority for the scoped examination requirements.
 
-Internal-only services:
+This architecture does not close outstanding assurance findings.
 
-- Governance API A/B replicas — `8000`, behind the stable Caddy endpoint
-- Risk Engine — `8001`
-- Security Scanner — `8003`
-- Integration Gateway — `8005`
-- PostgreSQL — `5432`
-- Appsmith discovery worker — background service
-
-Docker Compose provides the local service networks.
-
-Appsmith itself is attached only to `appsmith_restricted`, which is configured as an internal Docker network. `appsmith-proxy` is dual-homed on `appsmith_restricted` and `appsmith_edge`, providing localhost access without attaching Appsmith itself to the edge network.
-
-The stable `governance-api` service is a Caddy endpoint attached to `appsmith_restricted` and the default service network. It health-checks and load-balances across `governance-api-a` and `governance-api-b`.
-
-Internal-only services are intentionally not exposed to the host when direct browser/operator access is unnecessary.
-
-## Production Boundary
-
-The current implementation is a localhost-focused interview/capstone MVP.
-
-Production hardening would additionally require:
-
-- enterprise SSO and MFA
-- stronger API authentication
-- workload/service identities
-- TLS or mTLS between services
-- production-hardened Vault deployment
-- persistent Vault storage and HA
-- operational Vault unseal/recovery procedures
-- migration of remaining local demo secrets into managed secret paths
-- network segmentation
-- database hardening and encryption
-- tamper-evident audit storage
-- broader control-plane and stateful-service high availability beyond the demonstrated Governance API A/B failover
-- backup and disaster recovery
-- SIEM integration
-- additional production LCNC/security connectors
-- distributed rate limiting
-- signed artifacts and software provenance
-- production model monitoring and validation
-
-These are future production requirements and are not claimed as current MVP capabilities.
+Detailed endpoint contracts, data movement, trust boundaries
+and portfolio rendering remain subject to subsequent steps.

@@ -405,3 +405,84 @@ Enterprise identity, broader control-plane and stateful-service high availabilit
 The project should be presented as:
 
 > A working security-governance MVP demonstrating how AI-assisted discovery and analysis can be combined with deterministic policy, DLP, risk management, compliance evidence, and citizen-developer enablement without allowing AI to become the final security authority.
+
+## LO4.3 — Final live acceptance (2026-11-22)
+
+**Status: PASS (MVP laboratory scope).**
+
+The final live Appsmith acceptance supersedes earlier pending
+LO4.3 acceptance assessments.
+
+- Permitted HTTPS delivery: verified, HTTP 200.
+- Restricted transfers: two blocked before outbound execution.
+- Independent receiver: exactly one permitted POST.
+- Persisted enforcement receipts: verified.
+- Tested network bypass boundary: documented.
+- Temporary authorization: revoked and cleaned.
+- Original destination allowlist: restored on both backends.
+
+Detailed evidence: [LO4.3 live acceptance](lo4-3-egress-acceptance.md).
+
+Production-wide enforcement is not claimed.
+
+## LO5.1 — CI/CD security testing and deployment validation
+
+**Result:** PASS for isolated technical acceptance.
+
+Verified evidence:
+`compliance/evidence/lo5-1-ci-gate-acceptance.md`
+
+- Repository security control: FAIL then PASS
+  after removal of the synthetic violation.
+- Pre-deployment image scan: FAIL for
+  CVE-2026-85091.
+- Security remediation: patched zlib1g image
+  passed the Trivy gate.
+- Deployment authorization: required-reviewer
+  environment approval was exercised.
+- Deployment: validated image ID matched the
+  running image ID.
+- Post-deployment: healthy runtime and
+  successful Trivy rescan.
+
+**Scope limitations:** The existing Baseline DAST
+entry remains PARTIAL. SonarCloud enforcement through
+required repository checks has not been independently
+verified. The isolated CI deployment does not
+establish production deployment readiness.
+The integrated assurance-branch changes have not
+been separately retested.
+
+Acceptance references:
+
+- https://github.com/hasnainops/lcnc-security-governance/pull/86
+- https://github.com/hasnainops/lcnc-security-governance/actions/runs/45021988737
+- https://github.com/hasnainops/lcnc-security-governance/actions/runs/45022288718
+- https://github.com/hasnainops/lcnc-security-governance/actions/runs/45024747226
+- https://github.com/hasnainops/lcnc-security-governance/actions/runs/45025213924
+- https://github.com/hasnainops/lcnc-security-governance/actions/runs/45025760057
+
+## CR-002 — Final LO6 Scoped Acceptance
+
+LO6.1, LO6.2 and LO6.3 have passed scoped MVP acceptance.
+
+The final acceptance combines authenticated PostgreSQL,
+developer-facing browser and operational verification.
+
+- Dedicated PostgreSQL handoff suite: 24 passed.
+- Focused LO6.2 enforcement tests: 109 passed.
+- Browser training completions: 6 of 6.
+- Credential-linked completion audit events: 6 of 6.
+- Operational HTTP and contract checks: 80 of 80.
+- Operational service health at final verification: 20 of 20.
+
+Primary record:
+
+[LO6 acceptance](evidence/CR-002-LO6-training-enablement-acceptance.md)
+
+Existing COMPLETE statuses remain bounded by the applicable
+acceptance evidence. Advisory practices, platform coverage,
+self-attestation and the separate positive award test boundary
+remain documented.
+
+Enterprise LMS remains outside the MVP scope.

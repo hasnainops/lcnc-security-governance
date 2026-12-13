@@ -58,7 +58,148 @@ function showMessage(text) {
   }, 3000);
 }
 
+let executiveGeneration = 0;
+
+function executiveMetricGroup(container, heading, entries) {
+  const title = document.createElement("h3");
+  title.textContent = heading;
+  container.appendChild(title);
+
+  const group = document.createElement("div");
+  group.className = "summary";
+
+  for (const [label, value] of entries) {
+    const metric = document.createElement("div");
+    metric.className = "metric";
+
+    const number = document.createElement("span");
+    number.textContent = String(value);
+
+    const description = document.createElement("small");
+    description.textContent = label;
+
+    metric.append(number, description);
+    group.appendChild(metric);
+  }
+
+  container.appendChild(group);
+}
+
+function executiveDistribution(counts, labels) {
+  return [
+    ...Object.entries(labels).map(
+      ([key, label]) => [label, counts[key] ?? 0]
+    ),
+    ...Object.entries(counts)
+      .filter(([key]) => !Object.hasOwn(labels, key))
+      .map(([key, value]) => [key, value])
+  ];
+}
+
+async function loadExecutiveSummary() {
+  const generation = ++executiveGeneration;
+  const status = document.getElementById("executiveStatus");
+  const metrics = document.getElementById("executiveMetrics");
+
+  status.textContent = "Refreshing executive analytics…";
+  metrics.replaceChildren();
+
+  try {
+    const data = await portalRead("/api/executive-summary");
+
+    if (generation !== executiveGeneration) return;
+
+    const total = data.inventory_total;
+    const assessed = data.risk_status.assessed ?? 0;
+    const high = data.risk_levels.high ?? 0;
+    const critical = data.risk_levels.critical ?? 0;
+
+    const coverage = total
+      ? `${(100 * assessed / total).toFixed(1)}%`
+      : "N/A";
+
+    executiveMetricGroup(metrics, "Portfolio summary", [
+      ["Applications", total],
+      ["Risk assessment coverage", coverage],
+      ["High and critical risk", high + critical],
+      ["Blocked applications", data.governance_status.blocked ?? 0]
+    ]);
+
+    executiveMetricGroup(metrics, "Assessment coverage",
+      executiveDistribution(data.risk_status, {
+        assessed: "Assessed",
+        stale: "Stale",
+        not_assessed: "Not assessed"
+      })
+    );
+
+    executiveMetricGroup(metrics, "Assessed risk distribution",
+      executiveDistribution(data.risk_levels, {
+        critical: "Critical",
+        high: "High",
+        medium: "Medium",
+        low: "Low"
+      })
+    );
+
+    executiveMetricGroup(metrics, "Governance status",
+      executiveDistribution(data.governance_status, {
+        pending_review: "Pending review",
+        blocked: "Blocked",
+        completed: "Completed",
+        stale: "Stale",
+        not_evaluated: "Not evaluated"
+      })
+    );
+
+    executiveMetricGroup(metrics, "Governance outcomes",
+      executiveDistribution(data.governance_outcomes, {
+        AUTO_APPROVE: "Auto approve",
+        BUSINESS_REVIEW: "Business review",
+        SECURITY_REVIEW: "Security review",
+        BLOCK: "Block",
+        not_current: "No current decision",
+        not_evaluated: "Not evaluated"
+      })
+    );
+
+    const approvals = data.approval_status;
+
+    executiveMetricGroup(metrics, "Recorded open approval requests", [
+      ["Open requests", (approvals.pending ?? 0)
+        + (approvals.escalated ?? 0)],
+      ["Pending", approvals.pending ?? 0],
+      ["Escalated", approvals.escalated ?? 0],
+      ["Pending overdue", data.pending_overdue]
+    ]);
+
+    executiveMetricGroup(metrics, "Approval record history", [
+      ["Total approval records", data.approval_total],
+      ...executiveDistribution(approvals, {
+        pending: "Pending",
+        escalated: "Escalated",
+        approved: "Approved",
+        rejected: "Rejected",
+        changes_requested: "Changes requested",
+        superseded: "Superseded"
+      })
+    ]);
+
+    status.textContent =
+      `Database snapshot: ${data.snapshot_at}`;
+
+  } catch (error) {
+    if (generation !== executiveGeneration) return;
+
+    metrics.replaceChildren();
+    status.textContent =
+      `Executive analytics unavailable: ${error.message}`;
+  }
+}
+
+
 async function loadApplications() {
+  void loadExecutiveSummary();
   const generation = ++inventoryGeneration;
   document.getElementById("inventoryStatus").textContent = "Refreshing application inventory…";
   try {
@@ -81,7 +222,7 @@ async function loadApplications() {
       applications.length;
 
     document.getElementById("criticalCount").textContent =
-      applications.filter(app => app.risk_level === "critical").length;
+      applications.filter(app => app.risk_status === "assessed" && app.risk_level === "critical").length;
 
     document.getElementById("blockedCount").textContent =
       applications.filter(app => app.governance_status === "blocked").length;
@@ -122,9 +263,9 @@ async function loadApplications() {
 }
 
 
-function renderDetail(label, value) {
+function renderDetail(label, value, id = "") {
   return `
-    <div class="detail-item">
+    <div class="detail-item"${id ? ` id="${escapeHtml(id)}"` : ""}>
       <strong>${escapeHtml(label)}</strong>
       ${escapeHtml(value ?? "Unknown")}
     </div>
@@ -218,8 +359,17 @@ async function loadHistory(applicationId) {
       ) +
       renderDetail("Risk", `${app.risk_score ?? "—"} / ${app.risk_level ?? "not assessed"}`) +
       renderDetail("Governance", app.governance_outcome || "Not evaluated") +
-      renderDetail("Governance Status", app.governance_status) +
+      renderDetail("Workflow Route", app.governance_status) +
+      renderDetail("Human Review", data.recorded_review?.status === "approved" &&
+        String(data.recorded_review.governance_decision_id) ===
+          String(data.governance_decisions?.[0]?.id)
+        ? "Reviewed · approved (recorded)"
+        : app.governance_outcome === "SECURITY_REVIEW"
+          ? "No approved review recorded"
+          : "Not required") +
       renderDetail("Last Seen", app.last_seen_at);
+
+    renderSecurityFindings(data);
 
     const riskHistory = document.getElementById("riskHistory");
     riskHistory.innerHTML = "";
@@ -398,9 +548,9 @@ function displayPercent(value) {
 }
 
 
-function renderEvidenceCard(label, primary, secondary = "") {
+function renderEvidenceCard(label, primary, secondary = "", id = "") {
   return `
-    <div class="evidence-card">
+    <div class="evidence-card"${id ? ` id="${escapeHtml(id)}"` : ""}>
       <strong>${escapeHtml(label)}</strong>
 
       <div class="primary">
@@ -417,7 +567,56 @@ function renderEvidenceCard(label, primary, secondary = "") {
 }
 
 
-function renderV2Summary(history, compliance, guidance) {
+function classificationCard(state) {
+  const assessed = state?.ml_classification_status === "assessed";
+  const reviewState = state?.review_required ? "required" : "not flagged";
+  return renderEvidenceCard(
+    "AI Classification · advisory",
+    globalThis.classificationPrimary(state),
+    assessed
+      ? `Confidence: ${displayPercent(state.confidence)} · Human review: ${reviewState}`
+      : (state?.pending_reasons || []).join(", "),
+    "classificationCurrentSummary"
+  );
+}
+
+
+function renderSecurityFindings(history) {
+  const container = document.getElementById("securityFindings");
+  const scan = latest(history.security_scans);
+
+  if (!scan) {
+    container.textContent = "No security scan recorded for this application.";
+    return;
+  }
+
+  const findings = (history.security_findings || [])
+    .filter(finding => finding.scan_id === scan.id);
+  const expected = Number(scan.finding_count);
+
+  if (!Number.isInteger(expected) || expected < 0 || findings.length !== expected) {
+    container.textContent = "Latest scan findings are incomplete; inspect the stored scan evidence.";
+    return;
+  }
+
+  if (expected === 0) {
+    container.textContent = "Latest scan recorded zero findings.";
+    return;
+  }
+
+  container.innerHTML =
+    `<p>Latest scan: ${escapeHtml(scan.scanned_at)} · ${expected} finding(s)</p>` +
+    findings.map(finding => `
+      <div class="history-entry">
+        <p><strong>${escapeHtml(finding.rule_id)} · ${escapeHtml(finding.title)}</strong>
+          ${badge(finding.severity)}</p>
+        <p><strong>Evidence:</strong> ${escapeHtml(finding.evidence)}</p>
+        <p><strong>Remediation:</strong> ${escapeHtml(finding.remediation)}</p>
+      </div>
+    `).join("");
+}
+
+function renderV2Summary(history, compliance, guidance, classificationState) {
   const container =
     document.getElementById("v2Summary");
 
@@ -427,9 +626,6 @@ function renderV2Summary(history, compliance, guidance) {
 
   const anomaly =
     latest(history.ml_assessments);
-
-  const classification =
-    latest(history.classification_assessments);
 
   const scan =
     latest(history.security_scans);
@@ -460,21 +656,7 @@ function renderV2Summary(history, compliance, guidance) {
       : ""
   );
 
-  html += renderEvidenceCard(
-    "AI Classification",
-    classification
-      ? (
-          classification.suggested_classification ||
-          classification.predicted_classification ||
-          "Not assessed"
-        )
-      : "Not assessed",
-    classification
-      ? `Confidence: ${displayPercent(
-          classification.confidence
-        )}`
-      : ""
-  );
+  html += classificationCard(classificationState);
 
   html += renderEvidenceCard(
     "Security Scanner",
@@ -781,13 +963,17 @@ function renderCitizenGuidance(guidance) {
 async function loadV2Evidence(applicationId, history, generation) {
   const [
     compliance,
-    guidance
+    guidance,
+    classificationState
   ] = await Promise.all([
     fetchJsonOrNull(
       `/api/applications/${applicationId}/compliance/dynamic`
     ),
     fetchJsonOrNull(
       `/api/applications/${applicationId}/citizen-guidance`
+    ),
+    fetchJsonOrNull(
+      `/api/applications/${applicationId}/classification-state`
     )
   ]);
 
@@ -796,7 +982,8 @@ async function loadV2Evidence(applicationId, history, generation) {
   renderV2Summary(
     history,
     compliance,
-    guidance
+    guidance,
+    classificationState
   );
 
   renderDynamicCompliance(
@@ -807,3 +994,16 @@ async function loadV2Evidence(applicationId, history, generation) {
     guidance
   );
 }
+
+let classificationRefreshPending = false;
+setInterval(async () => {
+  if (document.hidden || !selectedApplicationId || classificationRefreshPending) return;
+  const applicationId = selectedApplicationId, generation = selectionGeneration;
+  classificationRefreshPending = true;
+  try {
+    const state = await fetchJsonOrNull(`/api/applications/${applicationId}/classification-state`);
+    if (generation !== selectionGeneration) return;
+    const card = document.getElementById("classificationCurrentSummary");
+    if (card) card.outerHTML = classificationCard(state);
+  } finally { classificationRefreshPending = false; }
+}, 10000);

@@ -1,3 +1,5 @@
+from typing import Annotated
+import logging
 import os
 
 from datetime import datetime, timedelta, timezone
@@ -6,17 +8,60 @@ from typing import Literal
 from uuid import UUID, uuid4
 
 import psycopg
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Header, HTTPException, Query
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
 from .database import get_connection
+from .reviewer_identity import (
+    ReviewerAccessError,
+    verified_reviewer,
+    verified_access_principal,
+)
+
+
+
+def _verified_jit_actor(authorization, asserted_actor):
+    """Bind privileged JIT changes to a verified Vault reviewer."""
+
+    try:
+        try:
+            actor = verified_reviewer(
+                authorization,
+                required_role="Security/GRC Reviewer",
+            )
+        except ReviewerAccessError as exc:
+            if exc.status != 403:
+                raise
+
+            actor = verified_reviewer(
+                authorization,
+                required_role="Senior Security/GRC Reviewer",
+            )
+
+    except ReviewerAccessError as exc:
+        raise HTTPException(
+            status_code=exc.status,
+            detail=str(exc),
+        ) from None
+
+    if asserted_actor is not None and actor != asserted_actor:
+        raise HTTPException(
+            status_code=403,
+            detail=(
+                "JIT actor must match the authenticated "
+                "Vault reviewer."
+            ),
+        )
+
+    return actor
 
 
 jit_router = APIRouter(
     prefix="/privileges",
     tags=["JIT Privileges"],
+    responses={403: {"description": "Reviewer authorization or actor binding failed"}},
 )
 
 
@@ -171,13 +216,26 @@ _jit_stop_event = Event()
 
 
 def jit_expiry_worker():
+    logger = logging.getLogger("uvicorn.error")
+    failed = False
+
     while not _jit_stop_event.wait(
         JIT_EXPIRY_INTERVAL_SECONDS
     ):
         try:
             expire_grants()
-        except Exception:
-            pass
+
+        except Exception as error:
+            # Exception messages and tracebacks can contain credentials.
+            logger.error("Background worker failed: worker=jit_expiry error=%s", type(error).__name__)
+            failed = True
+
+        else:
+            if failed:
+                logger.info(
+                    "Background worker recovered: worker=jit_expiry"
+                )
+                failed = False
 
 
 def start_jit_expiry_worker():
@@ -198,10 +256,32 @@ def stop_jit_expiry_worker():
 @jit_router.post(
     "/requests",
     status_code=201,
+    responses={403: {"description": 'Privilege request denied'}},
 )
 def create_privilege_request(
     payload: PrivilegeRequestCreate,
+    authorization: Annotated[str | None, Header()] = None,
 ):
+    try:
+        principal = verified_access_principal(authorization)
+    except ReviewerAccessError as exc:
+        raise HTTPException(
+            status_code=exc.status,
+            detail=str(exc),
+        ) from None
+
+    if (
+        payload.subject_id != principal["subject_id"]
+        or payload.base_role != principal["role"]
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail=(
+                "JIT requester identity and role must match "
+                "the authenticated Vault principal."
+            ),
+        )
+
     request_id = uuid4()
 
     with get_connection() as connection:
@@ -286,7 +366,10 @@ def list_privilege_requests(
         ge=1,
         le=500,
     ),
+    authorization: Annotated[str | None, Header()] = None,
 ):
+    _verified_jit_actor(authorization, None)
+
     with get_connection() as connection:
         records = connection.execute(
             """
@@ -309,20 +392,23 @@ def list_privilege_requests(
 
 
 @jit_router.post(
-    "/requests/{request_id}/decision"
+    "/requests/{request_id}/decision",
+    responses={403: {"description": 'Review denied'}, 409: {"description": 'Request state conflict'}},
 )
 def decide_privilege_request(
     request_id: UUID,
     payload: PrivilegeDecision,
+    authorization: Annotated[str | None, Header()] = None,
 ):
-    now = datetime.now(timezone.utc)
+    actor = _verified_jit_actor(authorization, payload.actor)
 
     with get_connection() as connection:
         request_record = connection.execute(
             """
             SELECT *
             FROM privilege_requests
-            WHERE id = %s;
+            WHERE id = %s
+            FOR UPDATE;
             """,
             (request_id,),
         ).fetchone()
@@ -342,6 +428,17 @@ def decide_privilege_request(
                 ),
             )
 
+        if (
+            payload.decision == "approve"
+            and request_record["subject_id"] == actor
+        ):
+            raise HTTPException(
+                status_code=403,
+                detail="Self-approval of privileges is prohibited.",
+            )
+
+        now = datetime.now(timezone.utc)
+
         if payload.decision == "reject":
             updated = connection.execute(
                 """
@@ -351,7 +448,7 @@ def decide_privilege_request(
                     decided_by = %s,
                     decision_reason = %s,
                     decided_at = %s
-                WHERE id = %s
+                WHERE id = %s AND status = 'pending'
                 RETURNING *;
                 """,
                 (
@@ -361,6 +458,12 @@ def decide_privilege_request(
                     request_id,
                 ),
             ).fetchone()
+
+            if updated is None:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Privilege request is no longer pending.",
+                )
 
             insert_privilege_event(
                 connection,
@@ -393,7 +496,7 @@ def decide_privilege_request(
                 decided_by = %s,
                 decision_reason = %s,
                 decided_at = %s
-            WHERE id = %s
+            WHERE id = %s AND status = 'pending'
             RETURNING *;
             """,
             (
@@ -403,6 +506,12 @@ def decide_privilege_request(
                 request_id,
             ),
         ).fetchone()
+
+        if updated is None:
+            raise HTTPException(
+                status_code=409,
+                detail="Privilege request is no longer pending.",
+            )
 
         grant_id = uuid4()
 
@@ -470,7 +579,10 @@ def decide_privilege_request(
 @jit_router.get("/grants")
 def list_privilege_grants(
     active_only: bool = False,
+    authorization: Annotated[str | None, Header()] = None,
 ):
+    _verified_jit_actor(authorization, None)
+
     expire_grants()
 
     with get_connection() as connection:
@@ -508,12 +620,27 @@ def list_privilege_grants(
     }
 
 
-@jit_router.get("/check")
+@jit_router.get("/check", responses={403: {"description": 'Privilege check denied'}})
 def check_privilege(
     application_id: UUID,
     subject_id: str,
     action: str,
+    authorization: Annotated[str | None, Header()] = None,
 ):
+    try:
+        principal = verified_access_principal(authorization)
+    except ReviewerAccessError as exc:
+        raise HTTPException(
+            status_code=exc.status,
+            detail=str(exc),
+        ) from None
+
+    if principal["subject_id"] != subject_id:
+        raise HTTPException(
+            status_code=403,
+            detail="JIT grant checks are restricted to the authenticated subject.",
+        )
+
     with get_connection() as connection:
         grant = connection.execute(
             """
@@ -547,20 +674,23 @@ def check_privilege(
 
 
 @jit_router.post(
-    "/grants/{grant_id}/revoke"
+    "/grants/{grant_id}/revoke",
+    responses={409: {"description": 'Grant state conflict'}},
 )
 def revoke_privilege_grant(
     grant_id: UUID,
     payload: PrivilegeRevocation,
+    authorization: Annotated[str | None, Header()] = None,
 ):
-    now = datetime.now(timezone.utc)
+    _verified_jit_actor(authorization, payload.actor)
 
     with get_connection() as connection:
         grant = connection.execute(
             """
             SELECT *
             FROM privilege_grants
-            WHERE id = %s;
+            WHERE id = %s
+            FOR UPDATE;
             """,
             (grant_id,),
         ).fetchone()
@@ -571,7 +701,12 @@ def revoke_privilege_grant(
                 detail="Privilege grant not found.",
             )
 
-        if grant["status"] != "active":
+        now = datetime.now(timezone.utc)
+
+        if (
+            grant["status"] != "active"
+            or grant["expires_at"] <= now
+        ):
             raise HTTPException(
                 status_code=409,
                 detail="Privilege grant is not active.",
@@ -586,6 +721,8 @@ def revoke_privilege_grant(
                 revoked_by = %s,
                 revocation_reason = %s
             WHERE id = %s
+              AND status = 'active'
+              AND expires_at > clock_timestamp()
             RETURNING *;
             """,
             (
@@ -595,6 +732,12 @@ def revoke_privilege_grant(
                 grant_id,
             ),
         ).fetchone()
+
+        if updated is None:
+            raise HTTPException(
+                status_code=409,
+                detail="Privilege grant is no longer active.",
+            )
 
         insert_privilege_event(
             connection,
@@ -615,7 +758,11 @@ def revoke_privilege_grant(
 
 
 @jit_router.post("/expire/run")
-def run_expiry():
+def run_expiry(
+    authorization: Annotated[str | None, Header()] = None,
+):
+    _verified_jit_actor(authorization, None)
+
     count = expire_grants()
 
     return {

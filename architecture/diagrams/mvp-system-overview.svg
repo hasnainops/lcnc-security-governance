@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" role="img" aria-labelledby="title desc">
 <title id="title">MVP Architecture: Governance API orchestration</title>
-<desc id="desc">Appsmith, Portal and two discovery paths reach a Caddy endpoint with two Governance API replicas. The API calls independent analysis, policy, automation and transfer services. The API executes external requests only after a transfer allow decision. Compliance, guidance and training remain inside the API. Database, secrets, monitoring and software validation are supporting concerns.</desc>
+<desc id="desc">Appsmith, Portal and two discovery paths reach a Caddy endpoint with two Governance API replicas. The API calls independent analysis, policy, automation and transfer services. Controlled egress requires verified identity, access policy, an active scoped export grant, application policy, a persisted ALLOW evaluation and final destination validation. Compliance, guidance and training remain inside the API. Database, secrets, monitoring and software validation are supporting concerns.</desc>
 <defs>
 <marker id="slate" markerWidth="9" markerHeight="9" refX="8" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M 0 0 L 8 4 L 0 8 Z" fill="#7d8fa3"/></marker>
 <marker id="teal" markerWidth="9" markerHeight="9" refX="8" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M 0 0 L 8 4 L 0 8 Z" fill="#147b79"/></marker>
@@ -23,7 +23,7 @@
 <path d="M 354 436 H 430 V 323 H 550" fill="none" stroke="#7d8fa3" stroke-width="2.5" marker-end="url(#slate)"/>
 <path d="M 354 582 H 464 V 340 H 550" fill="none" stroke="#7d8fa3" stroke-width="2.5" marker-end="url(#slate)"/>
 <path d="M 354 730 H 498 V 357 H 550" fill="none" stroke="#7d8fa3" stroke-width="2.5" marker-end="url(#slate)"/>
-<text x="367" y="291" font-size="19" fill="#526576" font-weight="400" text-anchor="start">REST</text>
+<text x="367" y="291" font-size="19" fill="#526576" font-weight="400" text-anchor="start">Configured REST</text>
 <text x="367" y="421" font-size="19" fill="#526576" font-weight="400" text-anchor="start">/api/</text>
 <text x="365" y="715" font-size="18" fill="#147b79" font-weight="400" text-anchor="start">ML handoff</text>
 <path d="M 64 582 H 45 V 306 H 64" fill="none" stroke="#7d8fa3" stroke-width="2.5" marker-end="url(#slate)"/>
@@ -39,17 +39,32 @@
 <path d="M 1755 525 V 600" fill="none" stroke="#b95b19" stroke-width="3" marker-end="url(#orange)"/>
 <text x="1769" y="572" font-size="20" fill="#b95b19" font-weight="400" text-anchor="start">inspect</text>
 <path d="M 970 762 V 827 H 1640" fill="none" stroke="#b95b19" stroke-width="3" marker-end="url(#orange)"/>
-<text x="1045" y="818" font-size="23" fill="#b95b19" font-weight="600" text-anchor="start">HTTP POST only after transfer ALLOW</text>
+<text x="1045" y="818" font-size="23" fill="#b95b19" font-weight="600" text-anchor="start">HTTPS only after all required checks</text>
 <path d="M 645 762 V 859 H 289 V 884" fill="none" stroke="#7d8fa3" stroke-width="2.5" stroke-dasharray="7 6" marker-end="url(#slate)"/>
 <path d="M 755 762 V 884" fill="none" stroke="#7d8fa3" stroke-width="2.5" stroke-dasharray="7 6" marker-end="url(#slate)"/>
+
+<rect x="64" y="208" width="290" height="36"
+      rx="4" fill="#fff" stroke="#64748b"/>
+<text x="79" y="232" font-size="20"
+      fill="#142b43">Appsmith publication proxy</text>
+<path d="M 210 244 V 260" fill="none"
+      stroke="#7d8fa3" stroke-width="2"
+      marker-end="url(#slate)"/>
+<path d="M 354 226 H 520 V 293 H 550"
+      fill="none" stroke="#7d8fa3"
+      stroke-width="2" marker-end="url(#slate)"/>
+<text x="363" y="217" font-size="16"
+      fill="#526576">Publish preflight</text>
+<text x="64" y="155" font-size="19"
+      fill="#526576">Portal executive summary routes directly to Automation.</text>
 <rect x="64" y="260" width="290" height="92" rx="7" fill="#fff" stroke="#c8d3df" stroke-width="1.6"/>
 <path d="M 64 267 V 345" stroke="#245d9d" stroke-width="5"/>
 <text x="84" y="295" font-size="28" fill="#142b43" font-weight="600" text-anchor="start">Appsmith</text>
-<text x="84" y="324" font-size="21" fill="#526576" font-weight="400" text-anchor="start">Governance form</text>
+<text x="84" y="324" font-size="21" fill="#526576" font-weight="400" text-anchor="start">Stock application runtime</text>
 <rect x="64" y="390" width="290" height="92" rx="7" fill="#fff" stroke="#c8d3df" stroke-width="1.6"/>
 <path d="M 64 397 V 475" stroke="#245d9d" stroke-width="5"/>
 <text x="84" y="425" font-size="26" fill="#142b43" font-weight="600" text-anchor="start">Governance Portal</text>
-<text x="84" y="454" font-size="21" fill="#526576" font-weight="400" text-anchor="start">Nginx /api proxy</text>
+<text x="84" y="454" font-size="21" fill="#526576" font-weight="400" text-anchor="start">API + executive summary</text>
 <rect x="64" y="535" width="290" height="94" rx="7" fill="#fff" stroke="#c8d3df" stroke-width="1.6"/>
 <path d="M 64 542 V 622" stroke="#245d9d" stroke-width="5"/>
 <text x="84" y="570" font-size="23" fill="#142b43" font-weight="600" text-anchor="start">Appsmith Discovery</text>
@@ -120,7 +135,7 @@
 <text x="1082" y="969" font-size="21" fill="#526576" font-weight="400" text-anchor="start">Grafana queries Prometheus</text>
 <rect x="64" y="1000" width="1807" height="48" rx="5" fill="#f7f4fa" stroke="#ddd3e7" stroke-width="1.6"/>
 <text x="82" y="1032" font-size="23" fill="#7951a0" font-weight="600" text-anchor="start">DevSecOps validation</text>
-<text x="400" y="1032" font-size="21" fill="#526576" font-weight="400" text-anchor="start">GitHub Actions, pytest, OPA tests, SonarQube, Trivy, ZAP and Dependabot</text>
-<text x="64" y="1072" font-size="17" fill="#526576" font-weight="400" text-anchor="start">Logical overview: responses and detailed network boundaries omitted. Each arrow represents a separate supported call.</text>
-<text x="1871" y="1072" font-size="17" fill="#526576" font-weight="600" text-anchor="end">MVP V5</text>
+<text x="400" y="1032" font-size="21" fill="#526576" font-weight="400" text-anchor="start">CI: pytest, OPA, Trivy, ZAP | Separate SonarQube | Dependabot updates</text>
+<text x="64" y="1072" font-size="17" fill="#526576" font-weight="400" text-anchor="start">Logical overview: permitted calls shown. See detailed views for authorization, responses and failure conditions.</text>
+<text x="1871" y="1072" font-size="17" fill="#526576" font-weight="600" text-anchor="end">Scoped MVP</text>
 </g></svg>

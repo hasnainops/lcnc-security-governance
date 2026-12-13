@@ -1,11 +1,14 @@
+import http.client
 import os
 import socket
+import ssl
 from ipaddress import ip_address
 from typing import Literal
 from urllib.parse import urlparse
 from uuid import UUID, uuid4
 
 import httpx
+from types import SimpleNamespace
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from psycopg.types.json import Jsonb
@@ -148,7 +151,117 @@ def _classify_destination(destination_url):
         else "unapproved_external"
     )
 
-    return parsed, destination_trust
+    return (
+        parsed,
+        destination_trust,
+        tuple(
+            sorted(
+                addresses,
+                key=lambda address: (
+                    address.version,
+                    int(address),
+                ),
+            )
+        ),
+    )
+
+
+def _validate_gateway_result(result, request):
+    """Reject malformed or inconsistent transfer evaluation evidence."""
+
+    def require(condition):
+        if not condition:
+            raise ValueError("Invalid integration Gateway response")
+
+    def nonempty(value):
+        return isinstance(value, str) and bool(value.strip())
+
+    require(isinstance(result, dict))
+
+    for field in (
+        "application_id",
+        "application_name",
+        "destination_trust",
+    ):
+        require(result.get(field) == request[field])
+
+    require(nonempty(result.get("gateway_version")))
+
+    allowed = result.get("allowed")
+    decision = result.get("decision")
+
+    require(type(allowed) is bool)
+    require(decision == ("allow" if allowed else "block"))
+
+    reasons = result.get("reasons")
+
+    require(isinstance(reasons, list) and bool(reasons))
+    require(all(nonempty(reason) for reason in reasons))
+
+    if allowed:
+        require(reasons == ["policy_requirements_satisfied"])
+    else:
+        require("policy_requirements_satisfied" not in reasons)
+
+    dlp = result.get("dlp")
+
+    require(isinstance(dlp, dict))
+
+    require(all(field in dlp for field in (
+        "engine_version",
+        "sensitive_data_detected",
+        "finding_count",
+        "highest_sensitivity",
+        "detected_types",
+    )))
+
+    require(nonempty(dlp["engine_version"]))
+
+    detected = dlp["sensitive_data_detected"]
+    count = dlp["finding_count"]
+    highest = dlp["highest_sensitivity"]
+    types = dlp["detected_types"]
+
+    require(type(detected) is bool)
+    require(type(count) is int and count >= 0)
+    require(detected == (count > 0))
+
+    require(isinstance(types, list))
+    require(all(nonempty(item) for item in types))
+    require(len(set(types)) == len(types))
+
+    if count == 0:
+        require(highest is None and not types)
+    else:
+        require(highest in ("confidential", "restricted"))
+        require(0 < len(types) <= count)
+
+    rank = {
+        "public": 0,
+        "internal": 1,
+        "confidential": 2,
+        "restricted": 3,
+    }
+
+    declared = request["declared_classification"]
+
+    require(declared in (*rank, "unknown"))
+
+    expected = max(
+        declared if declared != "unknown" else "public",
+        highest or "public",
+        key=rank.__getitem__,
+    )
+
+    require(result.get("effective_sensitivity") == expected)
+
+    if allowed:
+        require(request["destination_trust"] == "approved_external")
+        require(declared != "unknown")
+        require(expected != "restricted")
+        require(urlparse(request["destination_url"]).scheme == "https")
+
+    return result
 
 
 def evaluate_and_persist(
@@ -171,7 +284,7 @@ def evaluate_and_persist(
             detail="Application not found",
         )
 
-    parsed, destination_trust = (
+    parsed, destination_trust, _addresses = (
         _classify_destination(
             payload.destination_url
         )
@@ -220,14 +333,16 @@ def evaluate_and_persist(
         ) from exc
 
     except httpx.HTTPStatusError as exc:
-        detail = (
-            exc.response.json()
-            if exc.response.content
-            else {
+        try:
+            detail = exc.response.json()
+        except ValueError:
+            detail = None
+
+        if not isinstance(detail, dict):
+            detail = {
                 "decision": "block",
                 "reason": "gateway_error",
             }
-        )
 
         raise HTTPException(
             status_code=502,
@@ -243,7 +358,20 @@ def evaluate_and_persist(
             },
         ) from exc
 
-    result = response.json()
+    try:
+        result = _validate_gateway_result(
+            response.json(),
+            gateway_payload,
+        )
+    except (ValueError, TypeError, KeyError) as exc:
+        raise HTTPException(
+            status_code=502,
+            detail={
+                "decision": "block",
+                "reason": "gateway_invalid_response",
+            },
+        ) from exc
+
     event_id = uuid4()
 
     with get_connection() as connection:
@@ -325,11 +453,227 @@ def evaluate_and_persist(
         "evaluated_at": persisted["evaluated_at"],
     }
 
+def record_controlled_egress_enforcement(
+    event_id,
+    outcome,
+    upstream_status_code=None,
+):
+    """Record execution-boundary evidence for one transfer event."""
+
+    if outcome not in {
+        "blocked_before_send",
+        "rejected_after_allow",
+        "forwarded_upstream",
+        "delivery_unconfirmed",
+    }:
+        raise ValueError("Invalid controlled-egress outcome")
+
+    with get_connection() as connection:
+        saved = connection.execute(
+            """
+            UPDATE integration_transfer_events
+            SET
+                enforcement_outcome = %s,
+                enforced_at = NOW(),
+                upstream_status_code = %s
+            WHERE id = %s
+              AND enforcement_outcome IS NULL
+            RETURNING id;
+            """,
+            (
+                outcome,
+                upstream_status_code,
+                event_id,
+            ),
+        ).fetchone()
+
+    if saved is None:
+        raise HTTPException(
+            status_code=500,
+            detail=(
+                "Controlled-egress enforcement receipt "
+                "could not be persisted."
+            ),
+        )
+
+
+
+class _PinnedSocketDialer:
+    """Connect directly to a validated numeric IP, not DNS."""
+
+    def _install_pin(self, pinned_ip):
+        self._pinned_ip = ip_address(str(pinned_ip))
+
+        if not self._pinned_ip.is_global:
+            raise ValueError(
+                "Pinned destination must be globally routable"
+            )
+
+        self._create_connection = self._dial_pinned
+
+    def _dial_pinned(
+        self,
+        address,
+        timeout,
+        source_address=None,
+    ):
+        if (
+            address != (self.host, self.port)
+            or source_address is not None
+        ):
+            raise ValueError(
+                "Unexpected outbound connection target"
+            )
+
+        ip = self._pinned_ip
+
+        family = (
+            socket.AF_INET6
+            if ip.version == 6
+            else socket.AF_INET
+        )
+
+        sock = socket.socket(
+            family,
+            socket.SOCK_STREAM,
+        )
+
+        try:
+            sock.settimeout(timeout)
+
+            destination = (
+                (str(ip), self.port, 0, 0)
+                if ip.version == 6
+                else (str(ip), self.port)
+            )
+
+            # Numeric IP: no second hostname DNS lookup.
+            sock.connect(destination)
+
+            return sock
+
+        except BaseException:
+            sock.close()
+            raise
+
+
+class _PinnedHTTPConnection(
+    http.client.HTTPConnection,
+    _PinnedSocketDialer,
+):
+    def __init__(
+        self,
+        hostname,
+        port,
+        *,
+        pinned_ip,
+        timeout,
+    ):
+        super().__init__(
+            hostname,
+            port=port,
+            timeout=timeout,
+        )
+
+        self._install_pin(pinned_ip)
+
+
+class _PinnedHTTPSConnection(
+    http.client.HTTPSConnection,
+    _PinnedSocketDialer,
+):
+    def __init__(
+        self,
+        hostname,
+        port,
+        *,
+        pinned_ip,
+        timeout,
+        context=None,
+    ):
+        if context is None:
+            context = ssl.create_default_context()
+
+        super().__init__(
+            hostname,
+            port=port,
+            timeout=timeout,
+            context=context,
+        )
+
+        self._install_pin(pinned_ip)
+
+
+def _send_pinned_request(
+    *,
+    method,
+    url,
+    content,
+    timeout,
+    follow_redirects=False,
+):
+    """Send once to a freshly validated, pinned destination."""
+
+    if follow_redirects:
+        raise ValueError(
+            "Controlled egress must not follow redirects"
+        )
+
+    parsed, _trust, addresses = _classify_destination(url)
+
+    hostname = parsed.hostname.lower().rstrip(".")
+
+    if parsed.scheme != "https":
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "decision": "block",
+                "reason": "unencrypted_external_destination",
+            },
+        )
+
+    port = parsed.port
+
+    if port is None:
+        port = 443
+
+    pinned_ip = addresses[0]
+
+    connection = _PinnedHTTPSConnection(
+        hostname,
+        port,
+        pinned_ip=pinned_ip,
+        timeout=timeout,
+    )
+
+    # HTTPX parses and percent-encodes the request target,
+    # but performs no network operation here.
+    target = httpx.URL(url).raw_path.decode("ascii")
+
+    try:
+        connection.request(
+            method,
+            target,
+            body=content.encode("utf-8"),
+        )
+
+        response = connection.getresponse()
+
+        # Redirects are returned as status codes only.
+        # No Location header is followed.
+        return SimpleNamespace(
+            status_code=response.status,
+        )
+
+    finally:
+        connection.close()
+
+
 def execute_controlled_egress(
     application_id: UUID,
     payload: ControlledEgressRequest,
 ):
-    """Evaluate first; execute outbound traffic only on ALLOW."""
+    """Evaluate DLP, then send only to a validated IP."""
 
     evaluation_payload = TransferEvaluationRequest(
         destination_url=payload.destination_url,
@@ -343,6 +687,11 @@ def execute_controlled_egress(
     )
 
     if not evaluation["allowed"]:
+        record_controlled_egress_enforcement(
+            evaluation["event_id"],
+            "blocked_before_send",
+        )
+
         return {
             **evaluation,
             "executed": False,
@@ -350,7 +699,7 @@ def execute_controlled_egress(
         }
 
     try:
-        response = httpx.request(
+        response = _send_pinned_request(
             method=payload.method,
             url=payload.destination_url,
             content=payload.content,
@@ -358,10 +707,25 @@ def execute_controlled_egress(
             follow_redirects=False,
         )
 
+    except HTTPException:
+        # Final destination rejection is distinct from
+        # the original Gateway policy decision.
+        record_controlled_egress_enforcement(
+            evaluation["event_id"],
+            "rejected_after_allow",
+        )
+        raise
+
     except (
+        OSError,
         httpx.ConnectError,
         httpx.TimeoutException,
     ) as exc:
+        record_controlled_egress_enforcement(
+            evaluation["event_id"],
+            "delivery_unconfirmed",
+        )
+
         raise HTTPException(
             status_code=502,
             detail={
@@ -373,7 +737,12 @@ def execute_controlled_egress(
             },
         ) from exc
 
-    except httpx.HTTPError as exc:
+    except Exception as exc:
+        record_controlled_egress_enforcement(
+            evaluation["event_id"],
+            "delivery_unconfirmed",
+        )
+
         raise HTTPException(
             status_code=502,
             detail={
@@ -384,6 +753,12 @@ def execute_controlled_egress(
                 ),
             },
         ) from exc
+
+    record_controlled_egress_enforcement(
+        evaluation["event_id"],
+        "forwarded_upstream",
+        response.status_code,
+    )
 
     return {
         **evaluation,

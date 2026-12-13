@@ -6,6 +6,8 @@ import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 
+VAULT_JSON_FLAG = "-format=json"
+
 ROOT = Path(__file__).resolve().parents[1]
 ROLES = (
     "governance-api",
@@ -76,7 +78,7 @@ def main():
     print(f"Mode: {mode}; thresholds: 2 hours or 10 remaining uses")
 
     try:
-        locked = vault("read", "-format=json", "sys/locked-users")
+        locked = vault("read", VAULT_JSON_FLAG, "sys/locked-users")
     except Exception:
         locked = None
 
@@ -85,7 +87,7 @@ def main():
         print(f"\n{role}")
         try:
             role_id = vault(
-                "read", "-format=json",
+                "read", VAULT_JSON_FLAG,
                 f"auth/approle/role/{role}/role-id",
             )["role_id"]
             is_locked = None if locked is None else contains(locked, role_id)
@@ -96,7 +98,7 @@ def main():
                 raise ValueError("Empty credential")
 
             data = vault(
-                "write", "-format=json",
+                "write", VAULT_JSON_FLAG,
                 f"auth/approle/role/{role}/secret-id/lookup", "-",
                 payload={"secret_id": secret},
             )

@@ -12,7 +12,8 @@
       <h1>LCNC Security Governance</h1>
       <p>Solution view · platform observations and application evidence</p>
     </div>
-    <button id="refreshButton">Refresh applications</button>
+    <div><a href="/owner-context.html" class="owner-link">Declare application context</a>
+    <button id="refreshButton">Refresh applications</button></div>
   </header>
 
   <main>
@@ -24,7 +25,7 @@
         </div>
         <button id="platformRefresh" type="button">Refresh status</button>
       </div>
-      <p id="platformObservation" role="status">Loading platform observations…</p>
+      <output id="platformObservation">Loading platform observations…</output>
       <p id="platformTime"></p>
       <div id="platformSummary" class="summary"></div>
       <details>
@@ -39,7 +40,31 @@
         </div>
       </details>
     </section>
-    <p id="inventoryStatus" role="status">Loading application inventory…</p>
+    <section class="panel" aria-labelledby="executiveHeading">
+      <h2 id="executiveHeading">Executive Governance Overview</h2>
+
+      <p>
+        Current application risk and governance analytics from
+        persisted records, separate from infrastructure health
+        and historical processing counters.
+      </p>
+
+      <output id="executiveStatus" aria-live="polite">
+        Loading executive analytics…
+      </output>
+
+      <div id="executiveMetrics"></div>
+
+      <p>
+        Risk severity includes assessed applications only.
+        Stale and unassessed risk is reported separately.
+        Approval totals include historical requests.
+        Open request status alone does not establish
+        current review eligibility.
+      </p>
+    </section>
+
+    <output id="inventoryStatus">Loading application inventory…</output>
     <section class="summary">
       <div class="metric">
         <span id="applicationCount">—</span>
@@ -63,7 +88,7 @@
       <h2>Application Inventory</h2>
       <label for="applicationSelector">Selected application</label>
       <select id="applicationSelector"><option value="">Choose an application</option></select>
-      <p id="selectionStatus" role="status">Select an application to inspect its stored evidence.</p>
+      <output id="selectionStatus">Select an application to inspect its stored evidence.</output>
 
       <div class="table-wrapper">
         <table>
@@ -109,6 +134,11 @@
         <div id="v2Summary" class="evidence-grid"></div>
       </section>
 
+      <section class="v2-section" aria-labelledby="securityFindingsHeading">
+        <h3 id="securityFindingsHeading">Security Findings</h3>
+        <div id="securityFindings" class="history"></div>
+      </section>
+
       <section class="v2-section">
         <h3>Dynamic Compliance</h3>
         <div id="dynamicCompliance" class="control-grid"></div>
@@ -138,6 +168,7 @@
 
   <script src="/functional-overview.js"></script>
   <script src="/platform-overview.js"></script>
+  <script src="/classification-primary.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

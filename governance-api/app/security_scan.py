@@ -138,6 +138,30 @@ def scan_and_persist(application_id: UUID):
     scan_id = uuid4()
 
     with get_connection() as connection:
+        current = connection.execute(
+            """
+            SELECT *
+            FROM applications
+            WHERE id = %s
+            FOR UPDATE;
+            """,
+            (application_id,),
+        ).fetchone()
+
+        if current is None:
+            raise HTTPException(404, "Application not found")
+
+        if (
+            current["security_scan_revision"]
+            != application["security_scan_revision"]
+            or current["security_scanned_at"]
+            != application["security_scanned_at"]
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="Security scan superseded by newer application state",
+            )
+
         connection.execute(
             """
             INSERT INTO security_scans (

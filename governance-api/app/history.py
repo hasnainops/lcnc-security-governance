@@ -5,6 +5,31 @@ from fastapi import HTTPException, status
 from .database import get_connection
 
 
+def recorded_security_review(governance, review):
+    """Report the stored human approval independently of current evidence age."""
+    reviewer_policies = {
+        "Security/GRC Reviewer": "lcnc-security-reviewer",
+        "Senior Security/GRC Reviewer": "lcnc-senior-security-reviewer",
+    }
+    if not governance or not review or not (
+        governance["outcome"] == "SECURITY_REVIEW"
+        and str(review.get("governance_decision_id")) == str(governance["id"])
+        and review.get("route_type") == "security_review"
+        and review.get("status") == "approved"
+        and review.get("human_decision") == "approve"
+        and review.get("decided_at") is not None
+        and review.get("required_role") in reviewer_policies
+        and reviewer_policies[review["required_role"]]
+            == review.get("verified_reviewer_policy")
+    ):
+        return None
+    return {
+        "status": "approved",
+        "governance_decision_id": review["governance_decision_id"],
+        "decided_at": review["decided_at"],
+    }
+
+
 def get_application_history(application_id: UUID):
     with get_connection() as connection:
         application = connection.execute(
@@ -68,6 +93,8 @@ def get_application_history(application_id: UUID):
                 class_probabilities,
                 inputs,
                 authority,
+                input_sha256,
+                source_evidence,
                 classified_at
             FROM classification_assessments
             WHERE application_id = %s
@@ -200,10 +227,22 @@ def get_application_history(application_id: UUID):
                 created_at
             FROM governance_decisions
             WHERE application_id = %s
-            ORDER BY created_at DESC;
+            ORDER BY created_at DESC, id DESC;
             """,
             (application_id,),
         ).fetchall()
+
+        latest_governance = governance_history[0] if governance_history else None
+        review = connection.execute(
+            """SELECT governance_decision_id, route_type, status, human_decision,
+                      decided_at, required_role, verified_reviewer_policy
+               FROM approval_requests
+               WHERE application_id = %s AND governance_decision_id = %s
+               ORDER BY created_at DESC, id DESC LIMIT 1""",
+            (application_id, latest_governance["id"]),
+        ).fetchone() if latest_governance else None
+
+        recorded_review = recorded_security_review(latest_governance, review)
 
     return {
         "application": application,
@@ -217,4 +256,5 @@ def get_application_history(application_id: UUID):
         "dynamic_compliance_assessments": compliance_history,
         "policy_decisions": policy_history,
         "governance_decisions": governance_history,
+        "recorded_review": recorded_review,
     }

@@ -5,6 +5,8 @@ import json
 import os
 import subprocess
 
+VAULT_JSON_FLAG = "-format=json"
+
 SERVICES = {
     "governance-api": ("governance-api-a", "governance-api-b"),
     "enterprise-discovery": ("enterprise-discovery",),
@@ -88,10 +90,10 @@ def rotate(root, role, vault, contains):
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
 
         role_id = vault(
-            "read", "-format=json",
+            "read", VAULT_JSON_FLAG,
             f"auth/approle/role/{role}/role-id",
         )["role_id"]
-        locked = vault("read", "-format=json", "sys/locked-users")
+        locked = vault("read", VAULT_JSON_FLAG, "sys/locked-users")
         if contains(locked, role_id):
             raise RuntimeError("Role is locked; rotation refused")
 
@@ -101,7 +103,7 @@ def rotate(root, role, vault, contains):
 
         # Fail closed if current credential metadata cannot be read.
         vault(
-            "write", "-format=json",
+            "write", VAULT_JSON_FLAG,
             f"auth/approle/role/{role}/secret-id/lookup", "-",
             payload={"secret_id": old_secret},
         )
@@ -123,7 +125,7 @@ def rotate(root, role, vault, contains):
             compose(root, "stop", *services)
 
             issued = vault(
-                "write", "-format=json", "-f",
+                "write", VAULT_JSON_FLAG, "-f",
                 f"auth/approle/role/{role}/secret-id",
             )
             secret = issued["secret_id"]

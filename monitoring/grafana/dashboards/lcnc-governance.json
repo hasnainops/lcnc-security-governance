@@ -30,7 +30,9 @@
         "justifyMode": "auto",
         "orientation": "auto",
         "reduceOptions": {
-          "calcs": ["lastNotNull"],
+          "calcs": [
+            "lastNotNull"
+          ],
           "fields": "",
           "values": false
         },
@@ -43,7 +45,8 @@
         }
       ],
       "title": "Risk Assessments",
-      "type": "stat"
+      "type": "stat",
+      "description": "Process-lifetime counters, not unique applications. Reused automatic decisions are not counted again. Counters can reset when services restart."
     },
     {
       "datasource": {
@@ -69,7 +72,9 @@
         "justifyMode": "auto",
         "orientation": "auto",
         "reduceOptions": {
-          "calcs": ["lastNotNull"],
+          "calcs": [
+            "lastNotNull"
+          ],
           "fields": "",
           "values": false
         },
@@ -82,7 +87,8 @@
         }
       ],
       "title": "Policy Denies",
-      "type": "stat"
+      "type": "stat",
+      "description": "Process-lifetime counters, not unique applications. Reused automatic decisions are not counted again. Counters can reset when services restart."
     },
     {
       "datasource": {
@@ -108,7 +114,9 @@
         "justifyMode": "auto",
         "orientation": "auto",
         "reduceOptions": {
-          "calcs": ["lastNotNull"],
+          "calcs": [
+            "lastNotNull"
+          ],
           "fields": "",
           "values": false
         },
@@ -120,8 +128,9 @@
           "refId": "A"
         }
       ],
-      "title": "Blocked",
-      "type": "stat"
+      "title": "Block Decisions",
+      "type": "stat",
+      "description": "Process-lifetime counters, not unique applications. Reused automatic decisions are not counted again. Counters can reset when services restart."
     },
     {
       "datasource": {
@@ -147,7 +156,9 @@
         "justifyMode": "auto",
         "orientation": "auto",
         "reduceOptions": {
-          "calcs": ["lastNotNull"],
+          "calcs": [
+            "lastNotNull"
+          ],
           "fields": "",
           "values": false
         },
@@ -159,8 +170,9 @@
           "refId": "A"
         }
       ],
-      "title": "Auto Approved",
-      "type": "stat"
+      "title": "Auto-approve Decisions",
+      "type": "stat",
+      "description": "Process-lifetime counters, not unique applications. Reused automatic decisions are not counted again. Counters can reset when services restart. A governance decision is not proof of publication clearance."
     },
     {
       "datasource": {
@@ -182,7 +194,9 @@
         "displayMode": "gradient",
         "orientation": "horizontal",
         "reduceOptions": {
-          "calcs": ["lastNotNull"],
+          "calcs": [
+            "lastNotNull"
+          ],
           "fields": "",
           "values": false
         },
@@ -196,7 +210,8 @@
         }
       ],
       "title": "Risk Assessments by Level",
-      "type": "bargauge"
+      "type": "bargauge",
+      "description": "Process-lifetime counters, not unique applications. Reused automatic decisions are not counted again. Counters can reset when services restart."
     },
     {
       "datasource": {
@@ -218,7 +233,9 @@
         "displayMode": "gradient",
         "orientation": "horizontal",
         "reduceOptions": {
-          "calcs": ["lastNotNull"],
+          "calcs": [
+            "lastNotNull"
+          ],
           "fields": "",
           "values": false
         },
@@ -232,7 +249,8 @@
         }
       ],
       "title": "OPA Policy Decisions",
-      "type": "bargauge"
+      "type": "bargauge",
+      "description": "Process-lifetime counters, not unique applications. Reused automatic decisions are not counted again. Counters can reset when services restart."
     },
     {
       "datasource": {
@@ -241,7 +259,8 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "s"
+          "unit": "s",
+          "noValue": "No observations"
         },
         "overrides": []
       },
@@ -258,7 +277,9 @@
         "justifyMode": "auto",
         "orientation": "auto",
         "reduceOptions": {
-          "calcs": ["lastNotNull"],
+          "calcs": [
+            "lastNotNull"
+          ],
           "fields": "",
           "values": false
         },
@@ -266,12 +287,13 @@
       },
       "targets": [
         {
-          "expr": "sum(lcnc_governance_workflow_duration_seconds_sum) / sum(lcnc_governance_workflow_duration_seconds_count)",
+          "expr": "sum(lcnc_governance_workflow_duration_seconds_sum) / (sum(lcnc_governance_workflow_duration_seconds_count) > 0)",
           "refId": "A"
         }
       ],
       "title": "Average Governance Workflow Duration",
-      "type": "stat"
+      "type": "stat",
+      "description": "Process-lifetime average workflow duration. No samples are displayed as no observations."
     },
     {
       "datasource": {
@@ -295,7 +317,9 @@
         "displayMode": "basic",
         "orientation": "horizontal",
         "reduceOptions": {
-          "calcs": ["lastNotNull"],
+          "calcs": [
+            "lastNotNull"
+          ],
           "fields": "",
           "values": false
         },
@@ -303,13 +327,14 @@
       },
       "targets": [
         {
-          "expr": "up{instance=~\"governance-api-a:8000|governance-api-b:8000|opa:8181|localhost:9090\"}",
+          "expr": "up{instance=~\"governance-api-a:8000|governance-api-b:8000|opa:8181|integration-gateway:8005|localhost:9090\"}",
           "legendFormat": "{{instance}}",
           "refId": "A"
         }
       ],
       "title": "Service Availability",
-      "type": "bargauge"
+      "type": "bargauge",
+      "description": "Prometheus scrape availability for configured targets. Not a complete functional health assessment."
     }
   ],
   "refresh": "5s",

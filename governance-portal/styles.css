@@ -1,3 +1,4 @@
+output { display: block; margin-block: 1em; }
 :root {
   font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   background: #f4f6f8;
@@ -48,6 +49,8 @@ button {
 header button {
   background: white;
 }
+
+.owner-link { color: white; margin-right: 18px; display: inline-block; padding: 10px 0; }
 
 .summary {
   display: grid;

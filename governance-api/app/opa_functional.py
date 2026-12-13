@@ -65,6 +65,25 @@ def matches_decision(body, policy, payload, allowed, reasons):
     return True
 
 
+async def _probe_case(client, policy, payload, allowed, reasons, result):
+    async with client.stream(
+        "POST", f"{OPA_BASE}/{policy}/decision", json={"input": payload}
+    ) as response:
+        result["http_status"] = response.status_code
+        if response.status_code != 200:
+            return "http_error"
+
+        body = bytearray()
+        async for chunk in response.aiter_bytes():
+            if len(body) + len(chunk) > MAX_RESPONSE_BYTES:
+                return "response_too_large"
+            body.extend(chunk)
+
+        if not matches_decision(json.loads(body), policy, payload, allowed, reasons):
+            return "decision_mismatch"
+    return None
+
+
 async def probe_opa(client):
     started = time.monotonic()
     result = {
@@ -84,32 +103,12 @@ async def probe_opa(client):
         # One deadline for all requests and response bodies.
         async with asyncio.timeout(PROBE_TIMEOUT_SECONDS):
             for policy, payload, allowed, reasons in CASES:
-                async with client.stream(
-                    "POST", f"{OPA_BASE}/{policy}/decision",
-                    json={"input": payload},
-                ) as response:
-                    result["http_status"] = response.status_code
-                    if response.status_code != 200:
-                        result["reason"] = "http_error"
-                        break
-
-                    body = bytearray()
-                    async for chunk in response.aiter_bytes():
-                        if len(body) + len(chunk) > MAX_RESPONSE_BYTES:
-                            result["reason"] = "response_too_large"
-                            break
-                        body.extend(chunk)
-
-                    if result["reason"]:
-                        break
-
-                    if not matches_decision(
-                        json.loads(body), policy, payload, allowed, reasons
-                    ):
-                        result["reason"] = "decision_mismatch"
-                        break
-
-                    result["cases_passed"] += 1
+                result["reason"] = await _probe_case(
+                    client, policy, payload, allowed, reasons, result
+                )
+                if result["reason"]:
+                    break
+                result["cases_passed"] += 1
             else:
                 result["status"] = "passed"
 

@@ -1,3 +1,6 @@
+from typing import Annotated
+import logging
+from html import escape
 import os
 
 from datetime import datetime, timedelta, timezone
@@ -6,13 +9,18 @@ from typing import Literal
 from uuid import UUID, uuid4
 
 import psycopg
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, Header, HTTPException, Query
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import HTMLResponse
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
+from .reviewer_identity import (
+    ReviewerAccessError,
+    verified_reviewer,
+    reviewer_policy_for_role,
+)
 from .database import get_connection
 
 
@@ -29,6 +37,10 @@ app = FastAPI(
 
 
 app.include_router(jit_router)
+
+SECURITY_REVIEWER_ROLE = "Security/GRC Reviewer"
+APPROVAL_NOT_FOUND = "Approval request not found."
+LOCK_APPLICATION_FOR_REVIEW_SQL = "SELECT public.lock_application_for_review(%s::uuid)"
 
 
 ESCALATION_INTERVAL_SECONDS = int(
@@ -85,7 +97,7 @@ def route_settings(
             "route_type": "security_review",
             "required_role": (
                 required_role
-                or "Security/GRC Reviewer"
+                or SECURITY_REVIEWER_ROLE
             ),
             "due_hours": 8,
         }
@@ -96,7 +108,7 @@ def route_settings(
                 "security_remediation_review"
             ),
             "required_role": (
-                "Security/GRC Reviewer"
+                SECURITY_REVIEWER_ROLE
             ),
             "due_hours": 4,
         }
@@ -155,10 +167,20 @@ def get_training_gate(
         FROM training_assignments
         WHERE application_id = %s
           AND required = TRUE
-          AND status IN (
-              'assigned',
-              'unassigned',
-              'overdue'
+          AND (
+              status NOT IN ('completed', 'not_required')
+              OR (
+                  status = 'completed'
+                  AND (
+                      subject_id IS NULL
+                      OR subject_id IS DISTINCT FROM (
+                          SELECT owner_email
+                          FROM applications
+                          WHERE applications.id =
+                              training_assignments.application_id
+                      )
+                  )
+              )
           )
         ORDER BY due_at ASC;
         """,
@@ -183,12 +205,32 @@ def escalate_overdue():
             WHERE status = 'pending'
               AND due_at <= %s
               AND escalation_level = 0
-            ORDER BY due_at ASC;
+            ORDER BY application_id, id;
             """,
             (now,),
         ).fetchall()
 
-        for request in overdue:
+        escalated_count = 0
+
+        for candidate in overdue:
+            connection.execute(
+                LOCK_APPLICATION_FOR_REVIEW_SQL,
+                (candidate["application_id"],),
+            )
+
+            request = connection.execute(
+                """
+                SELECT * FROM approval_requests
+                WHERE id = %s
+                  AND status = 'pending'
+                  AND due_at <= %s
+                  AND escalation_level = 0
+                """,
+                (candidate["id"], now),
+            ).fetchone()
+
+            if not request:
+                continue
             if request["route_type"] in (
                 "security_review",
                 "security_remediation_review",
@@ -220,6 +262,8 @@ def escalate_overdue():
                 ),
             )
 
+            escalated_count += 1
+
             insert_event(
                 connection,
                 request["id"],
@@ -240,20 +284,33 @@ def escalate_overdue():
 
         connection.commit()
 
-    return len(overdue)
+    return escalated_count
 
 
 _stop_event = Event()
 
 
 def escalation_worker():
+    logger = logging.getLogger("uvicorn.error")
+    failed = False
+
     while not _stop_event.wait(
         ESCALATION_INTERVAL_SECONDS
     ):
         try:
             escalate_overdue()
-        except Exception:
-            pass
+
+        except Exception as error:
+            # Exception messages and tracebacks can contain credentials.
+            logger.error("Background worker failed: worker=approval_escalation error=%s", type(error).__name__)
+            failed = True
+
+        else:
+            if failed:
+                logger.info(
+                    "Background worker recovered: worker=approval_escalation"
+                )
+                failed = False
 
 
 @app.on_event("startup")
@@ -366,23 +423,23 @@ def dashboard():
         <div class="card">
             <strong>Status:</strong> Healthy<br>
             <strong>Pending approvals:</strong>
-            {counts["pending"]}<br>
+            {escape(str(counts["pending"]))}<br>
             <strong>Escalated:</strong>
-            {counts["escalated"]}<br>
+            {escape(str(counts["escalated"]))}<br>
             <strong>Decided:</strong>
-            {counts["decided"]}
+            {escape(str(counts["decided"]))}
         </div>
 
         <div class="card">
             <h3>Latest Approval</h3>
             <strong>Application:</strong>
-            {app_name}<br>
+            {escape(str(app_name))}<br>
             <strong>Governance outcome:</strong>
-            {outcome}<br>
+            {escape(str(outcome))}<br>
             <strong>Status:</strong>
-            {status}<br>
+            {escape(str(status))}<br>
             <strong>Required role:</strong>
-            {role}
+            {escape(str(role))}
         </div>
 
         <div class="card">
@@ -439,6 +496,95 @@ def approvals(
     }
 
 
+@app.get("/executive-summary")
+def executive_summary():
+    """Current portfolio analytics, separate from event counters."""
+
+    with get_connection() as connection:
+        return connection.execute(
+            """
+            WITH risk_status_counts AS (
+                SELECT COALESCE(risk_status, 'unknown') AS key,
+                       COUNT(*) AS value
+                FROM applications
+                GROUP BY 1
+            ),
+            risk_level_counts AS (
+                SELECT COALESCE(risk_level, 'unknown') AS key,
+                       COUNT(*) AS value
+                FROM applications
+                WHERE risk_status = 'assessed'
+                GROUP BY 1
+            ),
+            governance_status_counts AS (
+                SELECT COALESCE(governance_status, 'unknown') AS key,
+                       COUNT(*) AS value
+                FROM applications
+                GROUP BY 1
+            ),
+            governance_outcome_counts AS (
+                SELECT CASE
+                    WHEN governance_status IN ('stale', 'not_evaluated')
+                    THEN 'not_current'
+                    ELSE COALESCE(governance_outcome, 'not_evaluated')
+                END AS key,
+                COUNT(*) AS value
+                FROM applications
+                GROUP BY 1
+            ),
+            approval_status_counts AS (
+                SELECT COALESCE(status, 'unknown') AS key,
+                       COUNT(*) AS value
+                FROM approval_requests
+                GROUP BY 1
+            )
+            SELECT
+                statement_timestamp() AS snapshot_at,
+
+                (SELECT COUNT(*) FROM applications)
+                    AS inventory_total,
+
+                (SELECT COUNT(*) FROM approval_requests)
+                    AS approval_total,
+
+                COALESCE(
+                    (SELECT jsonb_object_agg(key, value)
+                     FROM risk_status_counts),
+                    '{}'::jsonb
+                ) AS risk_status,
+
+                COALESCE(
+                    (SELECT jsonb_object_agg(key, value)
+                     FROM risk_level_counts),
+                    '{}'::jsonb
+                ) AS risk_levels,
+
+                COALESCE(
+                    (SELECT jsonb_object_agg(key, value)
+                     FROM governance_status_counts),
+                    '{}'::jsonb
+                ) AS governance_status,
+
+                COALESCE(
+                    (SELECT jsonb_object_agg(key, value)
+                     FROM governance_outcome_counts),
+                    '{}'::jsonb
+                ) AS governance_outcomes,
+
+                COALESCE(
+                    (SELECT jsonb_object_agg(key, value)
+                     FROM approval_status_counts),
+                    '{}'::jsonb
+                ) AS approval_status,
+
+                (SELECT COUNT(*) FROM approval_requests
+                 WHERE status = 'pending'
+                   AND due_at <= statement_timestamp())
+                    AS pending_overdue;
+            """
+        ).fetchone()
+
+
 @app.get("/escalations")
 def escalations():
     with get_connection() as connection:
@@ -465,6 +611,7 @@ def escalations():
 @app.post(
     "/applications/{application_id}/route",
     status_code=201,
+    responses={409: {"description": 'Application state conflict'}},
 )
 def route_application(
     application_id: UUID,
@@ -472,6 +619,18 @@ def route_application(
     now = datetime.now(timezone.utc)
 
     with get_connection() as connection:
+        # The approval DB role may read, but cannot update, applications. Use
+        # the narrowly granted function to acquire the same application lock
+        # used by API writers; do not grant this service application writes.
+        connection.execute(
+            LOCK_APPLICATION_FOR_REVIEW_SQL, (application_id,),
+        )
+        current = connection.execute(
+            "SELECT governance_status FROM applications WHERE id=%s",
+            (application_id,),
+        ).fetchone()
+        if not current or current["governance_status"] in ("stale", "not_evaluated"):
+            raise HTTPException(409, "Current governance evaluation required before routing.")
         decision = connection.execute(
             """
             SELECT
@@ -633,15 +792,29 @@ def route_application(
 
 
 @app.post(
-    "/approvals/{approval_id}/decision"
+    "/approvals/{approval_id}/decision",
+    responses={404: {"description": 'Approval request not found'}, 409: {"description": 'Approval state conflict'}},
 )
 def record_decision(
     approval_id: UUID,
     payload: HumanDecision,
+    authorization: Annotated[str | None, Header()] = None,
 ):
     now = datetime.now(timezone.utc)
 
     with get_connection() as connection:
+        # Use the same application-first lock order as automatic evaluation/routing.
+        target = connection.execute(
+            "SELECT application_id FROM approval_requests WHERE id=%s", (approval_id,),
+        ).fetchone()
+        if not target:
+            raise HTTPException(404, APPROVAL_NOT_FOUND)
+        connection.execute(
+            LOCK_APPLICATION_FOR_REVIEW_SQL, (target["application_id"],),
+        )
+        current = connection.execute(
+            "SELECT * FROM applications WHERE id=%s", (target["application_id"],),
+        ).fetchone()
         approval = connection.execute(
             """
             SELECT *
@@ -654,8 +827,46 @@ def record_decision(
         if not approval:
             raise HTTPException(
                 status_code=404,
-                detail="Approval request not found.",
+                detail=APPROVAL_NOT_FOUND,
             )
+
+        actor = payload.actor
+        verified_policy = None
+        if (
+            approval["route_type"] in (
+                "security_review", "security_remediation_review"
+            )
+            or approval["required_role"] in (
+                SECURITY_REVIEWER_ROLE, "Senior Security/GRC Reviewer"
+            )
+        ):
+            try:
+                verified_policy = reviewer_policy_for_role(
+                    approval["required_role"]
+                )
+                actor = verified_reviewer(
+                    authorization,
+                    approval["assigned_to"],
+                    approval["required_role"],
+                )
+            except ReviewerAccessError as exc:
+                raise HTTPException(exc.status, str(exc)) from None
+
+        latest = connection.execute(
+            "SELECT id FROM governance_decisions WHERE application_id=%s "
+            "ORDER BY created_at DESC, id DESC LIMIT 1", (approval["application_id"],),
+        ).fetchone()
+        if (not current or current["governance_status"] in ("stale", "not_evaluated")
+            or not latest or latest["id"] != approval["governance_decision_id"]):
+            raise HTTPException(409, "Application evidence changed; current governance review required.")
+        if current["platform"].lower() == "appsmith":
+            observed = connection.execute(
+                "SELECT observed_at FROM discovery_observations WHERE application_id=%s "
+                "AND source='appsmith' ORDER BY observed_at DESC LIMIT 1",
+                (approval["application_id"],),
+            ).fetchone()
+            if not observed or not now-timedelta(minutes=3) <= observed["observed_at"] <= now:
+                raise HTTPException(409, "Fresh discovery evidence required for human review.")
 
         if approval["status"] in (
             "approved",
@@ -697,7 +908,7 @@ def record_decision(
                     connection,
                     approval_id,
                     "approval_blocked_training",
-                    actor=payload.actor,
+                    actor=actor,
                     details={
                         "required_incomplete_count": (
                             training_gate[
@@ -745,6 +956,7 @@ def record_decision(
                 status = %s,
                 human_decision = %s,
                 decided_by = %s,
+                verified_reviewer_policy = %s,
                 decision_reason = %s,
                 decided_at = %s,
                 updated_at = %s
@@ -754,7 +966,8 @@ def record_decision(
             (
                 status_map[payload.decision],
                 payload.decision,
-                payload.actor,
+                actor,
+                verified_policy,
                 payload.reason,
                 now,
                 now,
@@ -766,7 +979,7 @@ def record_decision(
             connection,
             approval_id,
             "human_decision_recorded",
-            actor=payload.actor,
+            actor=actor,
             details={
                 "decision": payload.decision,
                 "reason": payload.reason,
@@ -811,7 +1024,7 @@ def approval_training_gate(
         if not approval:
             raise HTTPException(
                 status_code=404,
-                detail="Approval request not found.",
+                detail=APPROVAL_NOT_FOUND,
             )
 
         gate = get_training_gate(

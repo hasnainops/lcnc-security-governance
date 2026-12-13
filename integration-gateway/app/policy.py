@@ -1,3 +1,6 @@
+from urllib.parse import urlparse
+
+
 SENSITIVITY_RANK = {
     "public": 0,
     "internal": 1,
@@ -58,15 +61,25 @@ def evaluate_transfer(
             "destination_not_approved"
         )
 
-    if (
-        external
-        and destination_url.lower().startswith(
-            "http://"
-        )
-    ):
-        reasons.append(
-            "unencrypted_external_destination"
-        )
+    if external:
+        try:
+            parsed = urlparse(destination_url)
+
+            if parsed.scheme == "http":
+                reasons.append(
+                    "unencrypted_external_destination"
+                )
+            elif (
+                parsed.scheme != "https"
+                or not parsed.hostname
+            ):
+                reasons.append(
+                    "invalid_external_destination"
+                )
+        except ValueError:
+            reasons.append(
+                "invalid_external_destination"
+            )
 
     if (
         external
