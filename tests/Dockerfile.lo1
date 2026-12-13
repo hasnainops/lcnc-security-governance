@@ -1,7 +1,8 @@
 FROM python:3.13-slim
 WORKDIR /workspace
-COPY governance-api/requirements.txt /tmp/api-requirements.txt
-RUN pip install --no-cache-dir -r /tmp/api-requirements.txt pytest==9.2.0
+COPY tests/requirements.lo1.lock.txt /tmp/requirements.lo1.lock.txt
+RUN pip install --no-cache-dir --only-binary=:all: --require-hashes \
+    -r /tmp/requirements.lo1.lock.txt
 COPY governance-api/app /workspace/governance-api/app
 COPY discovery/*.py /workspace/discovery/
 COPY database /workspace/database

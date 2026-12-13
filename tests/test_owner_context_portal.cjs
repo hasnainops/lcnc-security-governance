@@ -1,8 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const vm = require("node:vm");
 const { parseFields, validateCredential } = require("../governance-portal/owner-context.js");
+const { classificationPrimary } = require("../governance-portal/classification-primary.js");
 
 test("field descriptions preserve schema and reject inconsistent definitions", () => {
   assert.deepEqual(parseFields("request_id: Purchase request ID\namount: Purchase amount", "declared_schema"), [
@@ -23,14 +22,14 @@ test("credential validation binds the selected application and expiry", () => {
 });
 
 test("the governance summary withholds a stored suggestion when evidence is stale", () => {
-  const source = fs.readFileSync(require.resolve("../governance-portal/app.js"), "utf8");
-  const start = source.indexOf("function classificationCard(");
-  const end = source.indexOf("function renderV2Summary(", start);
-  const card = vm.runInNewContext(source.slice(start, end) + "\nclassificationCard", {
-    renderEvidenceCard: (...args) => args,
-    displayPercent: value => String(value)
-  });
-  assert.equal(card({ ml_classification_status: "assessed", suggested_classification: "internal", confidence: .8 })[1], "internal");
-  assert.equal(card({ ml_classification_status: "stale", suggested_classification: "public" })[1], "stale");
-  assert.equal(card(null)[1], "Current evidence unavailable");
+  assert.equal(classificationPrimary({
+    ml_classification_status: "assessed",
+    suggested_classification: "internal",
+    confidence: .8
+  }), "internal");
+  assert.equal(classificationPrimary({
+    ml_classification_status: "stale",
+    suggested_classification: "public"
+  }), "stale");
+  assert.equal(classificationPrimary(null), "Current evidence unavailable");
 });

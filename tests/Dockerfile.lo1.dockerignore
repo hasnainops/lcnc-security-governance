@@ -2,7 +2,7 @@
 !scripts/
 !scripts/configure-governance-routing-grants.py
 !governance-api/
-!governance-api/requirements.txt
+!tests/requirements.lo1.lock.txt
 !governance-api/app/
 !governance-api/app/*.py
 !discovery/

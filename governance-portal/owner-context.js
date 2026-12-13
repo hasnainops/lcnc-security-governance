@@ -402,7 +402,7 @@
     get("credentialStatus").textContent = "Load the private owner credential for the selected application.";
     get("ownerMessage").textContent = "";
     get("businessPurpose").value = ""; get("fieldDefinitions").value = ""; get("attested").checked = false;
-    render({ ml_classification_status: "loading" }); refreshState();
+    render({ ml_classification_status: "loading" }); void refreshState();
   }
   async function loadApplications() {
     try {
@@ -457,6 +457,6 @@
     } catch (error) { if (version === generation) get("ownerMessage").textContent = error.message; }
     finally { saving = false; get("saveContext").disabled = false; }
   });
-  setInterval(() => { if (!doc.hidden) refreshState(); }, 5000);
-  loadApplications();
+  setInterval(() => { if (!doc.hidden) void refreshState(); }, 5000);
+  void loadApplications();
 })(typeof globalThis !== "undefined" ? globalThis : this);

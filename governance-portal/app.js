@@ -572,7 +572,7 @@ function classificationCard(state) {
   const reviewState = state?.review_required ? "required" : "not flagged";
   return renderEvidenceCard(
     "AI Classification · advisory",
-    assessed ? state.suggested_classification : (state?.ml_classification_status || "Current evidence unavailable"),
+    globalThis.classificationPrimary(state),
     assessed
       ? `Confidence: ${displayPercent(state.confidence)} · Human review: ${reviewState}`
       : (state?.pending_reasons || []).join(", "),
