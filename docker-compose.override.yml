@@ -24,17 +24,17 @@ services:
     image: "lcnc-governance-portal-reviewrecord:20261213"
     pull_policy: never
   grafana:
-    image: "grafana/grafana@sha256:ab5cb380e3ff3172d6c8bd2e7cfd31cce977d2881b260e1f5bc089bf0b759b43"
+    image: "grafana/grafana@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2"
     pull_policy: never
   opa:
-    image: "openpolicyagent/opa@sha256:8523599954435a3659954ad51ee0304d22bd97576f16cdb02e5e39f38ff3962a"
+    image: "openpolicyagent/opa@sha256:ee73d95594bd451e9853ef8a9c98faa331106067c76d29ec625259100ca44d64"
     pull_policy: never
   postgres:
-    image: "postgres@sha256:9a8afca54e7861fd90fab5fdf4c42477a6b1cb7d293595148e674e0a3181de15"
+    image: "postgres@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e"
     pull_policy: never
   prometheus:
-    image: "prom/prometheus@sha256:508729e0e2d18e11fd742a5a5ca70e557b940a93948c3c95fd0123a6fd538b69"
+    image: "prom/prometheus@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c"
     pull_policy: never
   sonarqube:
-    image: "sonarqube@sha256:d4899d380ad9d7b63ebaa751e047f5a4f064f8902cdf7c1a3c3c96f7d71600ed"
+    image: "sonarqube@sha256:94ee8e7807f7eabc591eb00000a71d6d4e13327e631a3af0cd9b8abe2d3d6be6"
     pull_policy: never
