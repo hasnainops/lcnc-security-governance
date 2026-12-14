@@ -1,7 +1,7 @@
 services:
 
   grafana:
-    image: grafana/grafana:13.3.0
+    image: grafana/grafana:13.4.0
     container_name: lcnc-grafana
     environment:
       GF_SECURITY_ADMIN_USER: admin
@@ -29,7 +29,7 @@ services:
     restart: unless-stopped
 
   prometheus:
-    image: prom/prometheus:v3.15.1
+    image: prom/prometheus:v3.17.0
     container_name: lcnc-prometheus
     command:
       - --config.file=/etc/prometheus/prometheus.yml
@@ -150,7 +150,7 @@ services:
 
   appsmith-proxy:
     # Preserve the verified deployed Caddy 2.11.4 image for this scoped guard.
-    image: caddy@sha256:5f5c8640aae01df9654968d946d8f1a56c497f1dd5c5cda4cf95ab7c14d58648
+    image: caddy@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
     container_name: lcnc-appsmith-proxy
     command:
       - caddy
@@ -180,7 +180,7 @@ services:
     restart: unless-stopped
 
   postgres:
-    image: postgres:18.6-alpine
+    image: postgres:19.0-alpine
     container_name: lcnc-postgres
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
@@ -202,7 +202,7 @@ services:
     restart: unless-stopped
 
   opa:
-    image: openpolicyagent/opa:1.21.4
+    image: openpolicyagent/opa:1.23.2
     container_name: lcnc-opa
     command:
       - run
@@ -231,7 +231,7 @@ services:
     restart: unless-stopped
 
   governance-api:
-    image: caddy:2.11.6-alpine
+    image: caddy:2.11.9-alpine
     container_name: lcnc-governance-api
     command:
       - caddy
@@ -570,7 +570,7 @@ services:
     restart: unless-stopped
 
   sonarqube:
-    image: sonarqube:26.9.0.129388-community
+    image: sonarqube:26.12.0.136340-community
     container_name: lcnc-sonarqube
     ports:
       - "127.0.0.1:9000:9000"
