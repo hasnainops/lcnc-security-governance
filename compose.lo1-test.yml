@@ -1,7 +1,7 @@
 # Dedicated disposable test project. No production volumes or published ports.
 services:
   lo1-postgres:
-    image: postgres:18.4-alpine
+    image: postgres:19.0-alpine
     environment:
       POSTGRES_USER: lo1_test
       POSTGRES_PASSWORD: disposable-test-only
